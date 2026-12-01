@@ -1,0 +1,39 @@
+; Godot 프로젝트 설정 파일
+; 엔진이 이 파일을 읽어서 게임 이름, 첫 화면, 해상도 등을 정해요.
+
+config_version=5
+
+[application]
+
+config/name="지층 - 전투 PoC"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[display]
+
+; 게임 내부 해상도는 640x360 (픽셀아트용으로 작게), 화면에 맞춰 확대돼요.
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+; 0 = 가로 화면
+window/handheld/orientation=0
+
+[gui]
+
+theme/custom_font="res://assets/fonts/galmuri11_bold.ttf"
+
+[input_devices]
+
+; PC에서 마우스로 터치를 흉내 내요 (조이스틱 테스트용)
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+; 웹에서도 돌아가는 렌더러
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+; 픽셀이 흐려지지 않게 '가장 가까운 픽셀' 방식으로 확대
+textures/canvas_textures/default_texture_filter=0
