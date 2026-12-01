@@ -10,12 +10,17 @@ const BAG_SIZE := 24   # 장비를 담을 수 있는 칸 수
 signal changed   # 가진 것이 바뀌면 화면(UI)에 알려주는 신호
 
 var gears := 0                           # 톱니 (돈)
-var items := {"scrap": 0, "core_fire": 0, "core_elec": 0, "potion": 3}
+var items := {"scrap": 0, "core_fire": 0, "core_elec": 0, "potion": 3, "memory": 0, "glass": 0, "wick": 0, "queen_shard": 0}
 var bag: Array = []                      # 가방 속 장비 목록
 var equipped := {"helmet": null, "suit": null, "gloves": null, "boots": null}
 var weapon_level := 0
 var cores := ["", ""]                    # 무기의 핵 부품 칸 2개
 var queen_defeated := false
+var lantern_level := 1                   # 기억의 등불 단계
+## 이야기 진행 표시들 (한 번 일어나면 계속 true)
+## crack_seen = 땅굴 균열을 봤음, smith_sealed = 마을 작업대가 봉인됨,
+## rat_hole = 쥐굴 입구를 찾음, sunken_door = 가라앉은 집 문을 찾음, house_wick = 가라앉은 집의 심지를 가져감
+var flags := {}
 var _next_id := 1
 
 
@@ -229,6 +234,61 @@ func enhance_equipment(eq: Dictionary) -> bool:
 	return true
 
 
+# ───────── 기억의 등불 ─────────
+
+func flag(id: String) -> bool:
+	return flags.get(id, false)
+
+
+func set_flag(id: String) -> void:
+	if not flags.get(id, false):
+		flags[id] = true
+		changed.emit()
+
+
+func lantern_info() -> Dictionary:
+	return Data.LANTERN_LEVELS[lantern_level]
+
+
+## 다음 단계 강화에 필요한 것 (최대면 빈 표)
+func lantern_cost() -> Dictionary:
+	return Data.LANTERN_COST.get(lantern_level, {})
+
+
+func can_upgrade_lantern() -> bool:
+	var cost := lantern_cost()
+	if cost.is_empty():
+		return false
+	for k in cost:
+		var have: int = gears if k == "gears" else items.get(k, 0)
+		if have < cost[k]:
+			return false
+	return true
+
+
+func upgrade_lantern() -> bool:
+	if not can_upgrade_lantern():
+		return false
+	var cost := lantern_cost()
+	for k in cost:
+		if k == "gears":
+			gears -= cost[k]
+		else:
+			items[k] -= cost[k]
+	lantern_level += 1
+	changed.emit()
+	return true
+
+
+func buy_wick() -> bool:
+	if gears < Data.WICK_PRICE:
+		return false
+	gears -= Data.WICK_PRICE
+	items["wick"] += 1
+	changed.emit()
+	return true
+
+
 # ───────── 저장 / 불러오기 ─────────
 ## 웹에서는 브라우저 저장소에 저장돼요. 새로고침해도 이어서 할 수 있어요.
 
@@ -237,6 +297,7 @@ func save() -> void:
 		"gears": gears, "items": items, "bag": bag, "equipped": equipped,
 		"weapon_level": weapon_level, "cores": cores,
 		"queen_defeated": queen_defeated, "next_id": _next_id,
+		"lantern_level": lantern_level, "flags": flags,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -266,6 +327,10 @@ func load_save() -> bool:
 	cores = [str(c[0]), str(c[1])]
 	queen_defeated = bool(data.get("queen_defeated", false))
 	_next_id = int(data.get("next_id", 1))
+	lantern_level = int(data.get("lantern_level", 1))
+	flags = {}
+	for k in data.get("flags", {}):
+		flags[str(k)] = bool(data["flags"][k])
 	changed.emit()
 	return true
 

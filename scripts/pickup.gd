@@ -11,6 +11,7 @@ var kind := "gears"         # "gears"(톱니) / "item"(재료·소모품) / "equ
 var amount := 1
 var item_id := ""
 var equip: Dictionary = {}
+var still := false          # true면 튀지 않고 그 자리에 놓여 있어요 (원래 거기 있던 물건)
 
 const PICKUP_RANGE := 13.0   # 이 거리 안으로 밟고 지나가면 주워요
 const LIFETIME := 120.0
@@ -22,15 +23,16 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	_vel = Vector2(randf_range(-55, 55), randf_range(-30, 30))
-	_vh = randf_range(110, 150)
+	if not still:
+		_vel = Vector2(randf_range(-55, 55), randf_range(-30, 30))
+		_vh = randf_range(110, 150)
 	# 장비·핵 부품은 이름표
 	var label_text := ""
 	var col := Color.WHITE
 	if kind == "equip":
 		label_text = GameState.equip_name(equip)
 		col = Data.GRADES[equip["grade"]]["color"]
-	elif kind == "item" and item_id.begins_with("core"):
+	elif kind == "item" and (item_id.begins_with("core") or item_id in ["glass", "wick", "queen_shard"]):
 		label_text = Data.ITEMS[item_id]["name"]
 		col = Data.ITEMS[item_id]["color"]
 	if label_text != "":
@@ -81,6 +83,12 @@ func _draw() -> void:
 			elif item_id == "potion":
 				draw_rect(Rect2(-3, y - 4, 6, 7), col)
 				draw_rect(Rect2(-3, y - 4, 6, 2), Color("e8e0d0"))
+			elif item_id == "memory":
+				# 기억 조각: 작은 청록 가루 세 알
+				for k in 3:
+					var a := TAU * k / 3.0 + _t
+					draw_circle(Vector2(cos(a) * 2.5, y + sin(a) * 1.5), 1.4, col)
+				draw_circle(Vector2(0, y), 4.5, Color(col, 0.15))
 			else:
 				# 핵 부품: 빛나는 구슬
 				draw_circle(Vector2(0, y), 7.0, Color(col, 0.2 + 0.1 * sin(_t * 6.0)))

@@ -42,7 +42,23 @@ func _process(delta: float) -> void:
 		"farm":
 			_fight(p, 300.0)
 			if t > 24.0:
-				print("FARM RESULT gears=%d scrap=%d bag=%d potion=%d cores=%d/%d" % [st.gears, st.items["scrap"], st.bag.size(), st.items["potion"], st.items["core_fire"], st.items["core_elec"]])
+				print("FARM RESULT gears=%d scrap=%d bag=%d potion=%d cores=%d/%d memory=%d glass=%d rat_hole=%s" % [st.gears, st.items["scrap"], st.bag.size(), st.items["potion"], st.items["core_fire"], st.items["core_elec"], st.items["memory"], st.items["glass"], st.flag("rat_hole")])
+				p.attack_held = false
+				main.joystick.output = Vector2.ZERO
+				if main.map_id != "field":
+					main.load_map("field", "west")
+				p.position = Vector2(640, 640)
+				phase = "gate"
+				_log_t = 0.0
+		"gate":
+			# 무기 +0으로 균열에 들어가면 밀려나야 해요
+			if _log_t < 0.6:
+				main.joystick.output = Vector2(0, 1)
+			elif _log_t < 0.7:
+				main.joystick.output = Vector2.ZERO
+				_shot("01b_crack_blocked")
+				print("GATE weapon=%d map=%s y=%.0f crack_seen=%s state=%s vel=%s joy=%s trans=%s" % [st.weapon_level, main.map_id, p.position.y, st.flag("crack_seen"), p.state, p.velocity, main.joystick.output, main._transitioning])
+			else:
 				phase = "upgrade"
 		"upgrade":
 			p.attack_held = false
@@ -85,6 +101,80 @@ func _process(delta: float) -> void:
 			if _log_t > 0.8:
 				_shot("05_smith_after")
 				main.ui.close()
+				# 버려진 공방 (들판)
+				main.load_map("field", "west")
+				p.position = Vector2(600, 250)
+				phase = "forge"
+				_log_t = 0.0
+		"forge":
+			if _log_t > 0.25 and not _shots.has("05a_workshop"):
+				_shot("05a_workshop")
+				main._open_ui("forge")
+			if _log_t > 0.4 and not _shots.has("05b_forge_gear"):
+				_shot("05b_forge_gear")
+				main.ui._tab = "lantern"
+				main.ui._rebuild()
+			if _log_t > 0.7 and not _shots.has("05c_forge_lantern"):
+				_shot("05c_forge_lantern")
+				st.add_item("memory", 50)
+				st.add_item("glass", 2)
+				st.add_item("wick", 1)
+				st.add_item("queen_shard", 1)
+				print("LANTERN upgrade1=%s upgrade2=%s level=%d" % [st.upgrade_lantern(), st.upgrade_lantern(), st.lantern_level])
+			if _log_t > 1.0:
+				_shot("05d_forge_lantern_max")
+				main.ui.close()
+				# 가라앉은 집 문 찾기: 문 앞에서 등불 들기
+				p.position = Vector2(1150, 684)
+				p.facing = Vector2(0, -1)
+				phase = "hidden"
+				_log_t = 0.0
+		"hidden":
+			main.lantern_held = _log_t < 1.4
+			if _log_t > 0.3 and not _shots.has("10_lantern_field"):
+				_shot("10_lantern_field")
+			if _log_t > 1.6:
+				print("HIDDEN sunken_door=%s charge=%.1f" % [st.flag("sunken_door"), main.lantern_charge])
+				_shot("11_door_found")
+				main.joystick.output = Vector2(0, -1)
+				phase = "house_enter"
+				_log_t = 0.0
+		"house_enter":
+			if main.map_id == "sunken_house":
+				main.joystick.output = Vector2.ZERO
+				if _log_t > 0.8:
+					_shot("12_house_dark")
+					p.position = Vector2(268, 184)
+					p.facing = Vector2(0, -1)
+					phase = "house"
+					_log_t = 0.0
+			elif _log_t > 3.0:
+				print("HOUSE NOT ENTERED pos=%s" % p.position)
+				main.load_map("sunken_house", "in")
+		"house":
+			main.lantern_held = _log_t < 2.0
+			if _log_t > 1.2 and not _shots.has("13_house_musicbox"):
+				_shot("13_house_musicbox")
+				print("MUSIC playing=%s wick_taken=%s wick=%d" % [main._music.playing, st.flag("house_wick"), st.items["wick"]])
+			if _log_t > 2.2:
+				st.set_flag("rat_hole")
+				main.change_map("field", "house")
+				phase = "den_go"
+				_log_t = 0.0
+		"den_go":
+			if _log_t > 1.0:
+				main.load_map("rat_den", "in")
+				phase = "den"
+				_log_t = 0.0
+		"den":
+			_fight(p, 300.0)
+			if _log_t > 0.6 and not _shots.has("14_rat_den"):
+				_shot("14_rat_den")
+			if _log_t > 8.0:
+				var kings := get_tree().get_nodes_in_group("enemies").filter(func(e): return e.kind == "ratking")
+				print("DEN after 8s gears=%d kings_alive=%d" % [st.gears, kings.size()])
+				p.attack_held = false
+				main.joystick.output = Vector2.ZERO
 				main._open_ui("shop")
 				phase = "shop_shot"
 				_log_t = 0.0
@@ -93,12 +183,21 @@ func _process(delta: float) -> void:
 				_shot("06_shop")
 				main.ui.close()
 				p.hp = p.max_hp()
-				main.load_map("tunnel", "west")
+				main.load_map("field", "crack")
+				main.joystick.output = Vector2(0, 1)
 				phase = "tunnel"
 				_log_t = 0.0
 		"tunnel":
-			if _log_t > 1.0:
+			if main.map_id == "tunnel" and _log_t > 1.2:
+				main.joystick.output = Vector2(1, 0)
 				_shot("06b_tunnel")
+			if main.map_id == "tunnel" and _log_t > 1.6:
+				main.joystick.output = Vector2.ZERO
+				main.lantern_held = true
+			if _log_t > 2.0:
+				_shot("06c_tunnel_lantern")
+				main.lantern_held = false
+				print("TUNNEL via crack map=%s overlay vis=%s size=%s dark=%s mat=%s" % [main.map_id, main._overlay.visible, main._overlay.size, main._overlay.dark, main._overlay.material])
 				main.load_map("nest", "west")
 				phase = "boss"
 		"boss":
@@ -123,7 +222,7 @@ func _process(delta: float) -> void:
 				get_tree().quit()
 
 	_log_t += delta
-	if phase in ["farm", "boss"] and fmod(t, 4.0) < delta:
+	if phase in ["farm", "boss", "den"] and fmod(t, 4.0) < delta:
 		var qhp: String = str(main.queen.hp) if main.queen else "-"
 		print("t=%.1f phase=%s hp=%d gears=%d enemies=%d queen=%s" % [t, phase, p.hp, st.gears, get_tree().get_nodes_in_group("enemies").size(), qhp])
 
@@ -133,7 +232,7 @@ func _fight(p, rng: float) -> void:
 		p.try_potion()
 	var target = p._nearest_enemy(rng)
 	# 근처에 적이 없으면 떨어진 아이템 주으러 가기
-	if phase == "farm" and (target == null or p.position.distance_to(target.position) > 120.0):
+	if phase in ["farm", "den"] and (target == null or p.position.distance_to(target.position) > 120.0):
 		var best = null
 		var bd := 160.0
 		for c in main.world.get_children():

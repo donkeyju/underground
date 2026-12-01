@@ -108,6 +108,10 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("potion"):
 		try_potion()
 	var wants_attack := attack_held or Input.is_action_pressed("attack") or _attack_buffered
+	# 등불을 들고 있으면 천천히 걷기만 (공격·회피 불가)
+	if main.lantern_up:
+		wants_attack = false
+		_attack_buffered = false
 
 	match state:
 		State.NORMAL:
@@ -175,7 +179,8 @@ func queue_attack() -> void:
 
 
 func _move_speed() -> float:
-	return Data.PLAYER_BASE_SPEED * main.state.speed_mult()
+	var sp: float = Data.PLAYER_BASE_SPEED * main.state.speed_mult()
+	return sp * 0.45 if main.lantern_up else sp
 
 
 func max_hp() -> int:
@@ -266,7 +271,7 @@ func _nearest_enemy(max_dist: float):
 # ───────── 회피 ─────────
 
 func try_dodge() -> void:
-	if state == State.DEAD or state == State.SKILL or _dodge_cd > 0.0:
+	if state == State.DEAD or state == State.SKILL or _dodge_cd > 0.0 or main.lantern_up:
 		return
 	var dir := _get_input_dir()
 	_dodge_dir = dir.normalized() if dir.length() > 0.1 else facing
@@ -282,7 +287,7 @@ func try_dodge() -> void:
 # ───────── 스킬: 회전 드릴 ─────────
 
 func try_skill() -> void:
-	if state == State.DEAD or state == State.DODGE or _skill_cd > 0.0:
+	if state == State.DEAD or state == State.DODGE or _skill_cd > 0.0 or main.lantern_up:
 		return
 	state = State.SKILL
 	_state_timer = 0.0
@@ -427,6 +432,7 @@ func _draw() -> void:
 
 	if not up:
 		_draw_weapon(bob)
+	_draw_lantern(bob, sx)
 
 	# 베기 궤적
 	if _slash_timer > 0.0:
@@ -440,6 +446,26 @@ func _draw() -> void:
 		for i in 3:
 			var start := _anim_time * 18.0 + i * TAU / 3.0
 			draw_arc(Vector2(0, -6), SKILL_RADIUS * 0.8, start, start + 1.2, 12, Color(1, 0.85, 0.4, 0.55), 3.0)
+
+
+## 기억의 등불: 평소엔 허리춤에, 들면 머리 위로 (청록빛)
+## 2단계부터는 숨은 것 근처에서 허리의 등불이 저절로 떨려요
+func _draw_lantern(bob: float, sx: float) -> void:
+	var teal := Color(0.45, 1.0, 0.9)
+	if main.lantern_up:
+		var p := Vector2(-7 * sx, -34 + bob)
+		draw_line(Vector2(-4 * sx, -18 + bob), p + Vector2(0, 2), Color("6b4a2b"), 1.5)   # 든 팔
+		draw_circle(p + Vector2(0, 2), 9.0, Color(teal, 0.18 + 0.05 * sin(_anim_time * 9.0)))
+		draw_rect(Rect2(p + Vector2(-3, -2), Vector2(6, 8)), Color("4a3a2a"))
+		draw_rect(Rect2(p + Vector2(-2, -1), Vector2(4, 6)), teal)
+		draw_rect(Rect2(p + Vector2(-1, -5), Vector2(2, 3)), Color("8a7a60"))
+	else:
+		var shake := 0.0
+		if main.lantern_near_hidden:
+			shake = sin(_anim_time * 38.0) * 1.2
+		var p := Vector2(-6 * sx + shake, -10 + bob)
+		draw_rect(Rect2(p + Vector2(-2, 0), Vector2(4, 5)), Color("4a3a2a"))
+		draw_rect(Rect2(p + Vector2(-1, 1), Vector2(2, 3)), Color(teal, 0.35 + (0.4 if main.lantern_near_hidden else 0.0)))
 
 
 func _draw_weapon(bob: float) -> void:

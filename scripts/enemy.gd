@@ -95,6 +95,9 @@ func take_hit(base_dmg: float, dir: Vector2, knock: float, strong: bool, attr :=
 	elif attr != "" and attr == resist:
 		mult = Data.RESIST_MULT
 		col = Color("9a9a9a")
+	# 등불 3단계 '쫓는 빛': 빛 안에 있으면 더 아프게 맞아요
+	if _in_lantern():
+		mult *= Data.LANTERN_WEAKEN
 	var dmg := maxi(1, int(round(base_dmg * mult)))
 	hp -= dmg
 	_flash = 0.1
@@ -185,7 +188,14 @@ func _wander(delta: float, speed: float) -> Vector2:
 	return to.normalized() * speed * 0.4
 
 
+## 등불 3단계 '쫓는 빛' 안에 있는지
+func _in_lantern() -> bool:
+	return not dead and main.state.lantern_level >= 3 and main.is_lit(position)
+
+
 func _move() -> void:
+	if _in_lantern():
+		velocity *= Data.LANTERN_SLOW
 	velocity += _knock
 	move_and_slide()
 	position = position.clamp(bounds.position + Vector2(14, 14), bounds.end - Vector2(14, 14))

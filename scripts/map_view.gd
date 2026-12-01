@@ -112,13 +112,19 @@ class ExitGlow extends Node2D:
 		var size: Vector2 = data["size"]
 		# 출구: 바닥에 빛나는 화살표
 		for ex in data["exits"]:
+			if ex.get("hide_glow", false):
+				continue   # 균열·숨은 입구는 special.gd가 따로 그려요
 			var r: Rect2 = ex["rect"]
 			var glow := 0.25 + 0.15 * sin(_t * 4.0)
 			draw_rect(r, Color(1, 0.85, 0.5, glow))
 			var c := r.get_center()
-			var dir := 1.0 if c.x > size.x / 2 else -1.0
+			# 화살표 방향: 아래쪽 끝 출구는 아래로, 나머지는 왼쪽/오른쪽
+			var dir := Vector2(1, 0) if c.x > size.x / 2 else Vector2(-1, 0)
+			if r.position.y > size.y - 40:
+				dir = Vector2(0, 1)
+			var side := Vector2(-dir.y, dir.x)
 			for k in 2:
-				var off := dir * (-14 - k * 12) + dir * fmod(_t * 20.0, 12.0)
+				var off := dir * ((-14 - k * 12) + fmod(_t * 20.0, 12.0))
 				draw_colored_polygon(PackedVector2Array([
-					c + Vector2(off + dir * 6, 0), c + Vector2(off - dir * 2, -6), c + Vector2(off - dir * 2, 6)
+					c + off + dir * 6, c + off - dir * 2 + side * 6, c + off - dir * 2 - side * 6
 				]), Color(1, 0.9, 0.6, 0.6))

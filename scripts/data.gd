@@ -21,7 +21,14 @@ const ITEMS := {
 	"core_fire": {"name": "화염 핵", "desc": "무기에 끼우면 화염 속성. 맞은 적이 불타요", "color": Color("ff7a2a")},
 	"core_elec": {"name": "전기 핵", "desc": "무기에 끼우면 전기 속성. 옆의 적에게 튀어요", "color": Color("ffe14a")},
 	"potion": {"name": "버섯 통조림", "desc": "체력을 40 회복해요", "color": Color("d0606a")},
+	# 등불 부품
+	"memory": {"name": "기억 조각", "desc": "기억을 먹은 몬스터에게서 나온 청록 가루", "color": Color("6ff0dc")},
+	"glass": {"name": "흐린 유리 갓", "desc": "녹슨 경비봇의 눈 덮개. 등불 갓으로 쓸 수 있다", "color": Color("b8d8e0")},
+	"wick": {"name": "오래된 심지", "desc": "누군가 오래 지켜온 등불 심지", "color": Color("f0d8a0")},
+	"queen_shard": {"name": "여왕의 결정 파편", "desc": "거대한 기억 결정에서 떨어진 조각", "color": Color("40e8ff")},
 }
+const LANTERN_PARTS := ["memory", "glass", "wick", "queen_shard"]
+const WICK_PRICE := 300   # 여왕 이후 고물상에서 파는 오래된 심지 가격
 const POTION_HEAL := 40
 const POTION_PRICE := 25
 
@@ -88,22 +95,46 @@ const MONSTERS := {
 	"rat": {"name": "부품 도둑쥐", "type": "생물형", "hp": 20, "damage": 4, "weak": "fire", "resist": "elec"},
 	"bot": {"name": "녹슨 경비봇", "type": "기계형", "hp": 75, "damage": 14, "weak": "elec", "resist": "fire"},
 	"queen": {"name": "고철 두더지 여왕", "type": "기계형", "hp": 1100, "damage": 18, "weak": "elec", "resist": ""},
+	"ratking": {"name": "늙은 쥐왕", "type": "생물형", "hp": 260, "damage": 11, "weak": "fire", "resist": "elec"},
 }
 
 ## 드롭 표: 몬스터별로 무엇을 얼마나 떨어뜨리는지
-## gears = 톱니 [최소, 최대], scrap = 고철 [확률, 최소, 최대], 나머지는 확률(0~1)
+## gears = 톱니 [최소, 최대], scrap·memory = [확률, 최소, 최대], 나머지는 확률(0~1)
+## memory = 기억 조각, glass = 흐린 유리 갓, shard = 여왕의 결정 파편 (등불 부품)
 const DROPS := {
-	"mole": {"gears": [3, 6], "scrap": [0.7, 1, 2], "potion": 0.06, "equip": 0.12, "core": 0.04},
-	"rat": {"gears": [8, 14], "scrap": [0.3, 1, 1], "potion": 0.10, "equip": 0.10, "core": 0.04},
-	"bot": {"gears": [6, 10], "scrap": [1.0, 2, 4], "potion": 0.08, "equip": 0.20, "core": 0.12},
-	"queen": {"gears": [150, 150], "scrap": [1.0, 20, 20], "potion": 1.0, "equip": 1.0, "core": 0.0},
+	"mole": {"gears": [3, 6], "scrap": [0.7, 1, 2], "potion": 0.06, "equip": 0.12, "core": 0.04, "memory": [0.45, 1, 1]},
+	"rat": {"gears": [8, 14], "scrap": [0.3, 1, 1], "potion": 0.10, "equip": 0.10, "core": 0.04, "memory": [0.45, 1, 2]},
+	"bot": {"gears": [6, 10], "scrap": [1.0, 2, 4], "potion": 0.08, "equip": 0.20, "core": 0.12, "memory": [0.25, 1, 1], "glass": 0.18},
+	"ratking": {"gears": [60, 90], "scrap": [1.0, 3, 5], "potion": 0.5, "equip": 1.0, "core": 0.5, "memory": [1.0, 4, 7]},
+	"queen": {"gears": [150, 150], "scrap": [1.0, 20, 20], "potion": 1.0, "equip": 1.0, "core": 0.0, "memory": [1.0, 8, 8], "shard": 1.0},
 }
 ## 장비가 떨어질 때 등급 확률 [일반, 고급, 희귀]
 const GRADE_CHANCE := {
 	"mole": [0.75, 0.22, 0.03],
 	"rat": [0.7, 0.25, 0.05],
 	"bot": [0.55, 0.35, 0.10],
+	"ratking": [0.2, 0.5, 0.3],
 	"queen": [0.0, 0.3, 0.7],
 }
 
 const RESPAWN_TIME := 25.0   # 몬스터가 다시 나오는 시간(초)
+
+# ───────── 기억의 등불 ─────────
+## 등불은 들고 있는 동안 청록 원 안의 '잊혀서 숨은 것'을 보여줘요.
+## radius = 빛 반지름(월드 단위), charge = 한 번에 들 수 있는 시간(초)
+const LANTERN_LEVELS := [
+	{},   # 0단계는 없음 (1단계부터 시작)
+	{"name": "비추기", "radius": 58.0, "charge": 4.0, "desc": "숨은 길·물건·글씨가 빛 안에서 보인다"},
+	{"name": "떨리는 심지", "radius": 86.0, "charge": 6.0, "desc": "빛이 넓어지고, 숨은 것 근처에서 등불이 저절로 떨린다"},
+	{"name": "쫓는 빛", "radius": 86.0, "charge": 7.0, "desc": "빛 안의 '기억을 먹는 것'들이 느려지고 약해진다"},
+]
+const LANTERN_MAX_LEVEL := 3   # 1층에서는 3단계까지
+## 다음 단계로 올리는 데 필요한 것: 현재 단계 → {부품: 개수, "gears": 톱니}
+const LANTERN_COST := {
+	1: {"memory": 15, "glass": 2, "wick": 1, "gears": 60},
+	2: {"memory": 30, "queen_shard": 1, "gears": 150},
+}
+const LANTERN_DRAIN := 1.0      # 들고 있으면 1초에 1초씩 줄어요
+const LANTERN_RECHARGE := 0.8   # 내려두면 1초에 0.8초씩 다시 차요
+const LANTERN_SLOW := 0.5       # 3단계: 빛 안의 몬스터 이동 속도 배율
+const LANTERN_WEAKEN := 1.25    # 3단계: 빛 안의 몬스터가 받는 피해 배율

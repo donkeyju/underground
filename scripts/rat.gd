@@ -35,10 +35,20 @@ func _physics_process(delta: float) -> void:
 			else:
 				velocity = _wander(delta, SPEED)
 		State.FLEE:
-			velocity = -dir * FLEE_SPEED
-			_face = -signf(dir.x) if absf(dir.x) > 0.1 else _face
-			if _t >= FLEE_TIME:
-				_set_state(State.ROAM)
+			var hole = _escape_hole()
+			if hole != null:
+				# 들판에서 톱니를 훔쳤으면 고철 더미 밑 굴로 도망쳐요 (끝까지 쫓아가면 입구가 드러남)
+				var to_hole: Vector2 = hole - position
+				velocity = to_hole.normalized() * FLEE_SPEED
+				_face = signf(to_hole.x) if absf(to_hole.x) > 0.1 else _face
+				if to_hole.length() < 10.0:
+					main.on_rat_escaped(self)
+					return
+			else:
+				velocity = -dir * FLEE_SPEED
+				_face = -signf(dir.x) if absf(dir.x) > 0.1 else _face
+				if _t >= FLEE_TIME:
+					_set_state(State.ROAM)
 		State.HURT:
 			velocity = Vector2.ZERO
 			if _t >= 0.15:
@@ -50,8 +60,18 @@ func _physics_process(delta: float) -> void:
 	_move()
 
 
+func _escape_hole():
+	if stolen_gears <= 0 or not main.map_data.has("rat_hole"):
+		return null
+	return main.map_data["rat_hole"]
+
+
+func _steal_amount() -> int:
+	return STEAL_AMOUNT
+
+
 func _steal() -> void:
-	var n: int = mini(STEAL_AMOUNT, main.state.gears)
+	var n: int = mini(_steal_amount(), main.state.gears)
 	if n > 0:
 		main.state.add_gears(-n)
 		stolen_gears += n

@@ -13,6 +13,7 @@ var _current := ""
 var _selected = null          # 가방에서 고른 장비
 var _selected_equipped := false
 var _reset_armed := false
+var _tab := "gear"            # 버려진 공방 메뉴: "gear"(무기·장비) / "lantern"(등불)
 
 
 func _ready() -> void:
@@ -34,6 +35,9 @@ func open(which: String) -> void:
 	_doll_slot = ""
 	_hint = ""
 	_reset_armed = false
+	# 땅굴 균열을 본 뒤 할머니 작업대를 처음 열면: 왕실 봉인
+	if which == "smith" and main.state.flag("crack_seen"):
+		main.state.set_flag("smith_sealed")
 	visible = true
 	get_tree().paused = true
 	_rebuild()
@@ -94,7 +98,10 @@ func _rebuild() -> void:
 			_build_bag(box)
 		"smith":
 			title.text = "조립공 할머니의 작업대"
-			_build_smith(box)
+			_build_grandma(box)
+		"forge":
+			title.text = "버려진 공방"
+			_build_forge(box)
 		"shop":
 			title.text = "고물상"
 			_build_shop(box)
@@ -137,6 +144,7 @@ func _build_bag(box: VBoxContainer) -> void:
 	right.add_theme_constant_override("separation", 3)
 	cols.add_child(right)
 	right.add_child(_label("톱니 %d · 고철 %d · 버섯 통조림 %d" % [st.gears, st.items["scrap"], st.items["potion"]], Color("e0c050")))
+	right.add_child(_label("등불 %d단계 · 기억 조각 %d · 유리 갓 %d · 심지 %d · 결정 파편 %d" % [st.lantern_level, st.items["memory"], st.items["glass"], st.items["wick"], st.items["queen_shard"]], Color("6ff0dc")))
 
 	var core_have := HBoxContainer.new()
 	for cid in ["core_fire", "core_elec"]:
@@ -211,7 +219,7 @@ func _on_doll_slot(slot: String) -> void:
 	_hint = ""
 	match slot:
 		"weapon":
-			_hint = "%s +%d — 평생 쓰는 무기. 강화는 마을 할머니 작업대에서" % [Data.WEAPON_NAME, st.weapon_level]
+			_hint = "%s +%d — 평생 쓰는 무기" % [Data.WEAPON_NAME, st.weapon_level]
 		"core0", "core1":
 			var i := int(slot.substr(4))
 			if st.cores[i] != "":
@@ -263,9 +271,85 @@ func _attr_desc(attr: String) -> String:
 
 # ───────── 작업대 (강화) ─────────
 
+## 마을 할머니 작업대: 땅굴 균열을 본 뒤로는 왕실 봉인이 붙어 있어요
+func _build_grandma(box: VBoxContainer) -> void:
+	var st = main.state
+	if st.flag("smith_sealed"):
+		box.add_child(_talk("작업대에 왕실 봉인이 붙어 있다."))
+		var seal := _label("「허가 없는 무기 개조 금지」", Color("d8b0a0"))
+		seal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(seal)
+		box.add_child(_talk("할머니는 아무 말 없이 들판 쪽을 바라본다."))
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(spacer)
+		return
+	box.add_child(_talk("할머니가 말없이 작업대를 내어준다."))
+	_build_smith(box)
+
+
+## 버려진 공방: 처음엔 폐허. 마을 작업대가 봉인되면 누군가 불을 켜 두고 공구 꾸러미를 놓아둬요
+func _build_forge(box: VBoxContainer) -> void:
+	var st = main.state
+	if not st.flag("smith_sealed"):
+		box.add_child(_talk("반쯤 가라앉은 옛 공방. 작업대엔 먼지가 쌓였고, 안쪽 벽에 녹슨 등불 틀이 걸려 있다."))
+		var spacer := Control.new()
+		spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(spacer)
+		return
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	box.add_child(tabs)
+	for tb in [["gear", "무기·장비 강화"], ["lantern", "등불"]]:
+		var key: String = tb[0]
+		var b := _button(tb[1], func():
+			_tab = key
+			_rebuild(), Vector2(110, 26))
+		if _tab == key:
+			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+		tabs.add_child(b)
+	if _tab == "lantern":
+		_build_lantern(box)
+	else:
+		_build_smith(box)
+
+
+func _build_lantern(box: VBoxContainer) -> void:
+	var st = main.state
+	var teal := Color("6ff0dc")
+	var info: Dictionary = st.lantern_info()
+	box.add_child(_label("기억의 등불 %d단계 — %s" % [st.lantern_level, info["name"]], teal))
+	var d := _talk("%s  (빛 %.0f초)" % [info["desc"], info["charge"]])
+	d.add_theme_color_override("font_color", Color("c8e8e0"))
+	box.add_child(d)
+	var cost: Dictionary = st.lantern_cost()
+	if cost.is_empty():
+		box.add_child(_label("지금은 더 손볼 수 없다. 더 깊은 곳의 무언가가 필요하다.", Color("9a8a7a")))
+		return
+	var next: Dictionary = Data.LANTERN_LEVELS[st.lantern_level + 1]
+	box.add_child(_label("다음: %d단계 — %s" % [st.lantern_level + 1, next["name"]], teal))
+	var nd := _talk(next["desc"])
+	nd.add_theme_color_override("font_color", Color("9ac8c0"))
+	box.add_child(nd)
+	var parts := []
+	for k in cost:
+		var have: int = st.gears if k == "gears" else st.items.get(k, 0)
+		var nm: String = "톱니" if k == "gears" else Data.ITEMS[k]["name"]
+		parts.append("%s %d/%d%s" % [nm, have, cost[k], "" if have >= cost[k] else " (부족)"])
+	box.add_child(_label("필요: " + " · ".join(parts), Color("c8b8a0")))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	var b := _button("등불 손보기", func():
+		if st.upgrade_lantern():
+			main.lantern_charge = main.lantern_max_charge()
+			main.spawn_burst(main.player.position + Vector2(0, -20), teal, 18, 90.0), Vector2(0, 30))
+	b.disabled = not st.can_upgrade_lantern()
+	box.add_child(b)
+
+
 func _build_smith(box: VBoxContainer) -> void:
 	var st = main.state
-	box.add_child(_talk("할머니: 고철이랑 톱니만 가져와. 확실하게 단단히 조여주지. 실패 같은 건 없어."))
 	box.add_child(_label("가진 것: 톱니 %d · 고철 %d" % [st.gears, st.items["scrap"]], Color("e0c050")))
 
 	var scroll := ScrollContainer.new()
@@ -334,11 +418,18 @@ func _do_enhance(ok: bool) -> void:
 
 func _build_shop(box: VBoxContainer) -> void:
 	var st = main.state
-	box.add_child(_talk("고물상: 뭐든 사고팔지. 땅굴 들어가기 전엔 통조림 꼭 챙겨가라고."))
+	box.add_child(_talk("모리 영감: 사는 거야, 파는 거야?"))
 	box.add_child(_label("가진 것: 톱니 %d · 버섯 통조림 %d개" % [st.gears, st.items["potion"]], Color("e0c050")))
 	var b := _button("버섯 통조림 사기  (%d 톱니, 체력 +%d)" % [Data.POTION_PRICE, Data.POTION_HEAL], func(): st.buy_potion(), Vector2(0, 32))
 	b.disabled = st.gears < Data.POTION_PRICE
 	box.add_child(b)
+
+	# 여왕 이후: 어디선가 들어온 오래된 심지 (가라앉은 집을 못 찾은 사람을 위한 길)
+	if st.queen_defeated and st.lantern_level < 2 and st.items["wick"] <= 0:
+		var wb := _button("오래된 심지 사기  (%d 톱니)" % Data.WICK_PRICE, func(): st.buy_wick(), Vector2(0, 32))
+		wb.disabled = st.gears < Data.WICK_PRICE
+		wb.add_theme_color_override("font_color", Color("f0d8a0"))
+		box.add_child(wb)
 
 	var normals: Array = st.bag.filter(func(e): return e["grade"] == 0 and e["level"] == 0)
 	var total := 0

@@ -41,13 +41,13 @@ func _ready() -> void:
 	# PC에서만 보이는 키보드 안내
 	if not DisplayServer.is_touchscreen_available():
 		var hint := _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
-		hint.text = "WASD 이동 · J 공격/대화 · K 회피 · L 드릴 · H 회복 · I 가방"
+		hint.text = "WASD 이동 · J 공격/대화 · K 회피 · L 드릴 · H 회복 · E 등불(누르고 있기) · I 가방"
 		hint.anchor_top = 1.0
 		hint.anchor_bottom = 1.0
 		hint.anchor_left = 0.5
 		hint.anchor_right = 0.5
-		hint.offset_left = -220
-		hint.offset_right = 220
+		hint.offset_left = -280
+		hint.offset_right = 280
 		hint.offset_top = -18
 		hint.offset_bottom = -4
 		hint.modulate.a = 0.6

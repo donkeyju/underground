@@ -17,12 +17,16 @@ const ActionButton = preload("res://scripts/action_button.gd")
 const Hud = preload("res://scripts/hud.gd")
 const UiPanels = preload("res://scripts/ui_panels.gd")
 const DamageNumber = preload("res://scripts/damage_number.gd")
+const Special = preload("res://scripts/special.gd")
+const LightOverlay = preload("res://scripts/light_overlay.gd")
+const Sfx = preload("res://scripts/sfx.gd")
 
 const MONSTER_SCRIPTS := {
 	"mole": preload("res://scripts/mole.gd"),
 	"rat": preload("res://scripts/rat.gd"),
 	"bot": preload("res://scripts/bot.gd"),
 	"queen": preload("res://scripts/queen.gd"),
+	"ratking": preload("res://scripts/ratking.gd"),
 }
 
 
@@ -60,6 +64,17 @@ var _zoom_tween: Tween
 var _save_dirty := false
 var _save_timer := 0.0
 
+## 기억의 등불: 버튼을 누르고 있는 동안 들어 올려요 (빛 게이지가 있는 동안만)
+var lantern_held := false        # 버튼(또는 키)을 누르고 있는지
+var lantern_up := false          # 실제로 들고 있는지
+var lantern_charge := 4.0        # 남은 빛 (초)
+var lantern_near_hidden := false # 2단계부터: 숨은 것 근처에서 등불이 떨림
+var _lantern_locked := false     # 빛을 다 쓰면 조금 찰 때까지 못 들어요
+var _hidden: Array = []          # 이 맵의 '등불로 찾는 것' [{flag, pos, t}]
+var _overlay
+var _music: AudioStreamPlayer
+var _gate_msg_t := 0.0
+
 
 func _ready() -> void:
 	_setup_keyboard()
@@ -73,9 +88,14 @@ func _ready() -> void:
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
+	# 효과(데미지 숫자·글자·불꽃)는 어둠 막 위에 그려요 → 어두운 곳에서도 잘 보이게
+	# (follow_viewport: 카메라를 따라 움직이는 층이라 월드 좌표 그대로 쓸 수 있어요)
+	var fx_canvas := CanvasLayer.new()
+	fx_canvas.layer = 2
+	fx_canvas.follow_viewport_enabled = true
+	add_child(fx_canvas)
 	fx_layer = Node2D.new()
-	fx_layer.z_index = 50
-	add_child(fx_layer)
+	fx_canvas.add_child(fx_layer)
 
 	# 2) 플레이어
 	player = Player.new()
@@ -108,6 +128,7 @@ func _setup_keyboard() -> void:
 		"skill": [KEY_L],
 		"potion": [KEY_H, KEY_Q],
 		"bag": [KEY_I, KEY_B, KEY_TAB],
+		"lantern": [KEY_E, KEY_F],
 	}
 	for action in keys:
 		if not InputMap.has_action(action):
@@ -119,7 +140,19 @@ func _setup_keyboard() -> void:
 
 
 func _build_ui() -> void:
+	# 어둠·등불 빛 막 (게임 화면 위, 버튼·체력바 아래)
+	var light_layer := CanvasLayer.new()
+	light_layer.layer = 1
+	add_child(light_layer)
+	_overlay = LightOverlay.new()
+	_overlay.main = self
+	light_layer.add_child(_overlay)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -4.0
+	add_child(_music)
+
 	var layer := CanvasLayer.new()
+	layer.layer = 3
 	add_child(layer)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -150,6 +183,12 @@ func _build_ui() -> void:
 	b = _make_button(root, "회복", 18.0, Vector2(-158, -108), Color(0.75, 0.3, 0.35), Vector2(1, 1))
 	b.pressed.connect(func(): player.try_potion())
 	buttons["potion"] = b
+
+	# 등불: 누르고 있는 동안 들어 올림. 버튼의 어두운 부분 = 쓴 빛
+	b = _make_button(root, "등불", 18.0, Vector2(-34, -140), Color(0.16, 0.62, 0.56), Vector2(1, 1))
+	b.held_changed.connect(func(h): lantern_held = h)
+	b.cooldown_source = func(): return 1.0 - lantern_charge / lantern_max_charge()
+	buttons["lantern"] = b
 
 	# 오른쪽 위 가방 버튼
 	b = _make_button(root, "가방", 17.0, Vector2(-26, 44), Color(0.45, 0.35, 0.25), Vector2(1, 0))
@@ -214,6 +253,7 @@ func _process(delta: float) -> void:
 	else:
 		camera.offset = Vector2.ZERO
 
+	_update_lantern(delta)
 	_update_nearby_npc()
 	_check_exits()
 	_update_respawns()
@@ -243,6 +283,78 @@ func is_safe_zone(_pos: Vector2) -> bool:
 	return map_data.get("safe", false)
 
 
+# ───────── 기억의 등불 · 헤드램프 ─────────
+
+func lantern_max_charge() -> float:
+	return state.lantern_info()["charge"]
+
+
+func lantern_radius() -> float:
+	return state.lantern_info()["radius"]
+
+
+## 헤드램프 길이: 안전모 등급이 좋을수록 멀리 비춰요
+func headlamp_length() -> float:
+	var h = state.equipped["helmet"]
+	return 92.0 + (14.0 * (h["grade"] + 1) if h != null else 0.0)
+
+
+## 이 위치가 지금 등불 빛 안인지 (쿼터뷰라 위아래로 납작한 원)
+func is_lit(pos: Vector2) -> bool:
+	if not lantern_up:
+		return false
+	var d: Vector2 = (pos - player.position) * Vector2(1.0, 1.6)
+	return d.length() <= lantern_radius() * 0.9
+
+
+## 숨은 것이 얼마나 보이는지 (0~1). 한 번 찾으면 계속 1
+func reveal_amount(flag_id: String) -> float:
+	if flag_id == "" or state.flag(flag_id):
+		return 1.0
+	for h in _hidden:
+		if h["flag"] == flag_id:
+			return clampf(h["t"] / 0.6, 0.0, 1.0)
+	return 0.0
+
+
+func _update_lantern(delta: float) -> void:
+	var held := lantern_held or Input.is_action_pressed("lantern")
+	var can: bool = player.hp > 0 and not _transitioning and not ui.is_open()
+	if lantern_charge <= 0.0:
+		_lantern_locked = true
+	if _lantern_locked and lantern_charge >= 1.0:
+		_lantern_locked = false
+	lantern_up = held and can and not _lantern_locked
+	if lantern_up:
+		lantern_charge = maxf(lantern_charge - Data.LANTERN_DRAIN * delta, 0.0)
+	else:
+		lantern_charge = minf(lantern_charge + Data.LANTERN_RECHARGE * delta, lantern_max_charge())
+
+	# 숨은 것 찾기: 빛 안에 0.6초 동안 비추면 드러나요
+	lantern_near_hidden = false
+	for h in _hidden:
+		if state.flag(h["flag"]):
+			continue
+		if lantern_up and is_lit(h["pos"]):
+			h["t"] += delta
+			if h["t"] >= 0.6:
+				state.set_flag(h["flag"])
+				spawn_burst(h["pos"] + Vector2(0, -12), Color("6ff0dc"), 12, 60.0)
+		else:
+			h["t"] = maxf(h["t"] - delta * 0.5, 0.0)
+		if state.lantern_level >= 2 and player.position.distance_to(h["pos"]) < 150.0:
+			lantern_near_hidden = true
+	# 게이트 안내 문구가 너무 자주 뜨지 않게
+	_gate_msg_t = maxf(_gate_msg_t - delta, 0.0)
+
+
+## 오르골 자장가를 틀고, 몇 초 동안 울리는지 돌려줘요
+func play_lullaby() -> float:
+	_music.stream = Sfx.lullaby()
+	_music.play()
+	return Sfx.lullaby_length()
+
+
 # ───────── 맵 ─────────
 
 ## 맵을 통째로 바꿔요. 이전 맵의 몬스터·건물·떨어진 아이템은 모두 치우고 새 맵을 만들어요.
@@ -261,6 +373,8 @@ func load_map(id: String, entry: String) -> void:
 		_map_view.queue_free()
 	npcs.clear()
 	_spawns.clear()
+	_hidden.clear()
+	_music.stop()
 	queen = null
 	nearby_npc = null
 	hud.boss = null
@@ -283,6 +397,34 @@ func load_map(id: String, entry: String) -> void:
 		else:
 			prop.position = pd["p"]
 		world.add_child(prop)
+
+	# 3-1) 특별한 것들 (공방, 균열, 숨은 문, 오르골 …)
+	for sd in map_data.get("specials", []):
+		var sp := Special.new()
+		sp.main = self
+		sp.t = sd["t"]
+		sp.size = sd.get("s", Vector2.ZERO)
+		sp.big = sd.get("big", false)
+		sp.position = sd.get("p", Vector2.ZERO)
+		if sd.has("hidden"):
+			sp.hidden_flag = sd["hidden"]
+			_hidden.append({"flag": sd["hidden"], "pos": sp.position + Vector2(0, -4), "t": 0.0})
+		world.add_child(sp)
+
+	# 3-2) 어둠과 고정 불빛 (어두운 맵에선 출구 자리도 살짝 밝혀요)
+	_overlay.dark = map_data.get("dark", 0.0)
+	_overlay.lights = map_data.get("lights", []).duplicate()
+	if _overlay.dark > 0.0:
+		for ex in map_data["exits"]:
+			_overlay.lights.append([ex["rect"].get_center(), 50.0, 0.6])
+
+	# 3-3) 히든맵에서 처음 한 번만 있는 것
+	if map_data.has("treasure") and not state.flag("den_treasure"):
+		state.set_flag("den_treasure")
+		for i in 4:
+			_spawn_pickup(map_data["treasure"] + Vector2(randf_range(-20, 20), randf_range(-6, 10)), "gears", 30)
+	if map_data.has("wick") and not state.flag("house_wick"):
+		_spawn_pickup(map_data["wick"], "item", 1, "wick", {}, true)
 
 	# 4) 마을 사람
 	for n in map_data["npcs"]:
@@ -320,7 +462,18 @@ func _check_exits() -> void:
 	if _transitioning or player.hp <= 0:
 		return
 	for ex in map_data["exits"]:
+		if ex.has("flag") and not state.flag(ex["flag"]):
+			continue   # 아직 찾지 못한 입구
 		if ex["rect"].grow(4).has_point(player.position):
+			if ex.has("need_weapon"):
+				state.set_flag("crack_seen")
+				if state.weapon_level < ex["need_weapon"]:
+					# 단단한 균열: 밀려나고 안내만
+					player.position.y = ex["rect"].position.y - 10.0
+					if _gate_msg_t <= 0.0:
+						_gate_msg_t = 3.0
+						hud.show_message("단단하다. 지금 무기로는 뚫리지 않는다", 2.2)
+					return
 			change_map(ex["to"], ex["entry"])
 			return
 
@@ -398,6 +551,18 @@ func spawn_minion(pos: Vector2) -> void:
 	world.add_child(m)
 
 
+## 도둑쥐가 훔친 톱니를 들고 굴로 도망쳤을 때 (쥐굴 입구가 드러나요)
+func on_rat_escaped(r) -> void:
+	if r.spawn_point != null:
+		r.spawn_point["alive"].erase(r)
+		r.spawn_point["respawn_at"].append(Time.get_ticks_msec() / 1000.0 + Data.RESPAWN_TIME)
+	spawn_burst(r.position, Color("8a6a50"), 10, 70.0)
+	if not state.flag("rat_hole") and player.position.distance_to(r.position) < 320.0:
+		state.set_flag("rat_hole")
+		hud.show_message("고철 더미 밑으로 사라졌다", 2.0)
+	r.queue_free()
+
+
 func on_enemy_killed(e) -> void:
 	if e.spawn_point != null:
 		e.spawn_point["alive"].erase(e)
@@ -422,10 +587,20 @@ func _drop_loot(kind: String, pos: Vector2, extra_gears := 0, minion := false) -
 		_spawn_pickup(pos, "equip", 1, "", state.roll_equipment(kind))
 	if not minion and randf() < t["core"]:
 		_spawn_pickup(pos, "item", 1, ["core_fire", "core_elec"].pick_random())
+	# 등불 부품
+	if t.has("memory"):
+		var mm: Array = t["memory"]
+		if randf() < mm[0]:
+			_spawn_pickup(pos, "item", randi_range(mm[1], mm[2]), "memory")
+	if not minion and randf() < t.get("glass", 0.0):
+		_spawn_pickup(pos, "item", 1, "glass")
+	if randf() < t.get("shard", 0.0):
+		_spawn_pickup(pos, "item", 1, "queen_shard")
 
 
-func _spawn_pickup(pos: Vector2, kind: String, amount: int, item_id := "", equip := {}) -> void:
+func _spawn_pickup(pos: Vector2, kind: String, amount: int, item_id := "", equip := {}, still := false) -> void:
 	var p := Pickup.new()
+	p.still = still
 	p.main = self
 	p.player = player
 	p.kind = kind
@@ -444,6 +619,8 @@ func collect(p) -> void:
 			spawn_text(player.position + Vector2(0, -30), "+%d 톱니" % p.amount, Color("e0c050"))
 		"item":
 			state.add_item(p.item_id, p.amount)
+			if p.item_id == "wick" and map_id == "sunken_house":
+				state.set_flag("house_wick")
 			var info: Dictionary = Data.ITEMS[p.item_id]
 			var txt: String = "+%s" % info["name"] if p.amount == 1 else "+%s %d" % [info["name"], p.amount]
 			spawn_text(player.position + Vector2(0, -40), txt, info["color"])
