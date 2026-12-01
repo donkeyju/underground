@@ -1,48 +1,148 @@
 extends Node
-## 자동 테스트: 봇이 대신 플레이하면서 오류가 없는지 확인하고 스크린샷을 찍어요.
+## 자동 테스트: 봇이 파밍 → 강화 → 보스전까지 대신 플레이하면서 오류를 확인하고 스크린샷을 찍어요.
 ## (게임에는 포함되지 않는 개발용 파일)
 
 var main
 var t := 0.0
-var _next_shot := 0
-const SHOTS := [2.5, 7.0, 12.0, 18.0]
+var phase := "farm"
 var _log_t := 0.0
+var _shots := {}
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.json"))
 	main = load("res://scenes/main.tscn").instantiate()
+	main.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(main)
 	DirAccess.make_dir_recursive_absolute("/tmp/shots")
+
+
+func _shot(name: String) -> void:
+	if _shots.has(name):
+		return
+	_shots[name] = true
+	get_viewport().get_texture().get_image().save_png("/tmp/shots/%s.png" % name)
+	print("shot ", name)
 
 
 func _process(delta: float) -> void:
 	t += delta
 	var p = main.player
-	var target = p._nearest_enemy(400.0)
-	if target:
-		var d: Vector2 = target.position - p.position
-		main.joystick.output = d.normalized() if d.length() > 30.0 else Vector2.ZERO
-		p.attack_held = d.length() < 60.0
-		# 적이 공격 준비 중이면 회피
-		if target.state == target.State.WINDUP and target._t > 0.3 and d.length() < 50.0:
-			main.joystick.output = -d.normalized()
-			p.try_dodge()
-		if t > 6.0 and fmod(t, 6.0) < delta:
-			p.try_skill()
-	else:
-		main.joystick.output = Vector2.ZERO
-		p.attack_held = false
+	var st = main.state
+
+	if t > 1.0 and not _shots.has("00_village"):
+		_shot("00_village")
+		p.position = Vector2(-450, 0)
+	if t > 3.0:
+		_shot("01_field")
+
+	match phase:
+		"farm":
+			_fight(p, 300.0)
+			if t > 24.0:
+				print("FARM RESULT gears=%d scrap=%d bag=%d potion=%d cores=%d/%d" % [st.gears, st.items["scrap"], st.bag.size(), st.items["potion"], st.items["core_fire"], st.items["core_elec"]])
+				phase = "upgrade"
+		"upgrade":
+			p.attack_held = false
+			main.joystick.output = Vector2.ZERO
+			st.add_gears(2000)
+			st.add_item("scrap", 300)
+			st.add_item("core_fire", 1)
+			st.add_item("core_elec", 1)
+			for slot in ["helmet", "suit", "gloves", "boots"]:
+				st.bag.append(st.make_equipment(slot, 2))
+			for eq in st.bag.duplicate():
+				if eq["grade"] == 2 and st.equipped[eq["slot"]] == null:
+					st.equip(eq)
+			main._open_ui("bag")
+			phase = "bag_shot"
+			_log_t = 0.0
+		"bag_shot":
+			if _log_t > 0.5:
+				_shot("02_bag")
+				if not st.bag.is_empty() and main.ui._selected == null:
+					main.ui._select(st.bag[0], false)
+			if _log_t > 0.8:
+				_shot("03_bag_selected")
+				main.ui.close()
+				main._open_ui("smith")
+				phase = "smith_shot"
+				_log_t = 0.0
+		"smith_shot":
+			if _log_t > 0.5 and not _shots.has("04_smith"):
+				_shot("04_smith")
+				for i in 5:
+					st.enhance_weapon()
+				for slot in st.equipped:
+					if st.equipped[slot] != null:
+						st.enhance_equipment(st.equipped[slot])
+						st.enhance_equipment(st.equipped[slot])
+				st.insert_core("core_fire")
+				st.insert_core("core_elec")
+				print("ENHANCED weapon=+%d attr=%s atk=%.2f hp=%d def=%d" % [st.weapon_level, st.weapon_attr(), st.attack_mult(), st.max_hp(), st.defense()])
+			if _log_t > 0.8:
+				_shot("05_smith_after")
+				main.ui.close()
+				main._open_ui("shop")
+				phase = "shop_shot"
+				_log_t = 0.0
+		"shop_shot":
+			if _log_t > 0.5:
+				_shot("06_shop")
+				main.ui.close()
+				p.hp = p.max_hp()
+				p.position = Vector2(1120, 0)
+				phase = "boss"
+		"boss":
+			_fight(p, 600.0)
+			if main.queen != null and main.queen.phase == 2:
+				_shot("07_boss_phase2")
+			elif main.queen != null and main.queen.state != main.queen.State.SLEEP:
+				if t > 34.0:
+					_shot("08_boss_phase1")
+			if main.ui.is_open() and main.ui._current == "clear":
+				_shot("09_clear")
+				print("QUEEN DEFEATED at t=%.1f" % t)
+				main.ui.close()
+				phase = "done"
+				_log_t = 0.0
+			if t > 110.0:
+				print("BOSS NOT DEFEATED. queen hp=%s" % (str(main.queen.hp) if main.queen else "none"))
+				phase = "done"
+		"done":
+			if _log_t > 1.0:
+				print("DONE gears=%d defeated=%s" % [st.gears, st.queen_defeated])
+				get_tree().quit()
 
 	_log_t += delta
-	if _log_t > 2.0:
-		_log_t = 0.0
-		print("t=%.1f wave=%d kills=%d hp=%d enemies=%d" % [t, main.wave, main.kills, p.hp, get_tree().get_nodes_in_group("enemies").size()])
+	if phase in ["farm", "boss"] and fmod(t, 4.0) < delta:
+		var qhp: String = str(main.queen.hp) if main.queen else "-"
+		print("t=%.1f phase=%s hp=%d gears=%d enemies=%d queen=%s" % [t, phase, p.hp, st.gears, get_tree().get_nodes_in_group("enemies").size(), qhp])
 
-	if _next_shot < SHOTS.size() and t >= SHOTS[_next_shot]:
-		var img := get_viewport().get_texture().get_image()
-		img.save_png("/tmp/shots/shot_%d.png" % _next_shot)
-		_next_shot += 1
 
-	if t > 22.0:
-		print("DONE wave=%d kills=%d hp=%d" % [main.wave, main.kills, p.hp])
-		get_tree().quit()
+func _fight(p, rng: float) -> void:
+	if p.hp < p.max_hp() * 0.4:
+		p.try_potion()
+	var target = p._nearest_enemy(rng)
+	if phase == "boss" and main.queen != null and not main.queen.dead:
+		target = main.queen
+		# 여왕이 땅속에 있을 땐 피해 다니기
+		if main.queen.state == main.queen.State.SLEEP:
+			main.joystick.output = (main.queen.position - p.position).normalized()
+			p.attack_held = false
+			return
+		if not main.queen.can_be_hit():
+			var away: Vector2 = (p.position - main.queen.position).normalized()
+			main.joystick.output = away.rotated(PI / 2)
+			p.attack_held = false
+			return
+	if target:
+		var d: Vector2 = target.position - p.position
+		main.joystick.output = d.normalized() if d.length() > 26.0 else Vector2.ZERO
+		p.attack_held = d.length() < 60.0
+		if fmod(t, 5.0) < get_process_delta_time():
+			p.try_skill()
+	else:
+		p.attack_held = false
+		main.joystick.output = Vector2(1, 0) if phase == "boss" else Vector2(1, randf_range(-0.3, 0.3)).normalized()

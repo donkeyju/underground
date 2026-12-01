@@ -1,49 +1,57 @@
 extends Control
-## 화면 위에 겹쳐 보이는 정보들: 체력바, 웨이브·처치 수, 안내 문구, 게임오버 화면
+## 화면 위에 겹쳐 보이는 정보들: 체력바, 톱니, 무기 정보, 보스 체력바, 안내 문구
+
+const Data = preload("res://scripts/data.gd")
 
 var main
+var boss = null     # 싸우는 중인 보스 (없으면 null)
 
 var _info: Label
+var _boss_label: Label
 var _message: Label
 var _message_t := 0.0
-var _hint: Label
+var _message_len := 1.6
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_info = _make_label(11, HORIZONTAL_ALIGNMENT_RIGHT)
-	_info.anchor_left = 1.0
-	_info.anchor_right = 1.0
-	_info.offset_left = -200
-	_info.offset_right = -10
-	_info.offset_top = 8
-	_info.offset_bottom = 24
+	_info = _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
+	_info.position = Vector2(10, 22)
+	_info.size = Vector2(240, 30)
 	add_child(_info)
+
+	_boss_label = _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
+	_boss_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss_label.offset_left = -120
+	_boss_label.offset_right = 120
+	_boss_label.offset_top = 6
+	_boss_label.offset_bottom = 20
+	add_child(_boss_label)
 
 	_message = _make_label(22, HORIZONTAL_ALIGNMENT_CENTER)
 	_message.set_anchors_preset(Control.PRESET_CENTER)
-	_message.offset_left = -150
-	_message.offset_right = 150
-	_message.offset_top = -70
-	_message.offset_bottom = -40
+	_message.offset_left = -220
+	_message.offset_right = 220
+	_message.offset_top = -80
+	_message.offset_bottom = -50
 	_message.modulate.a = 0.0
 	add_child(_message)
 
 	# PC에서만 보이는 키보드 안내
 	if not DisplayServer.is_touchscreen_available():
-		_hint = _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
-		_hint.text = "WASD 이동 · J 공격(꾹) · K 회피 · L 회전드릴"
-		_hint.anchor_top = 1.0
-		_hint.anchor_bottom = 1.0
-		_hint.anchor_left = 0.5
-		_hint.anchor_right = 0.5
-		_hint.offset_left = -200
-		_hint.offset_right = 200
-		_hint.offset_top = -20
-		_hint.offset_bottom = -4
-		_hint.modulate.a = 0.7
-		add_child(_hint)
+		var hint := _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
+		hint.text = "WASD 이동 · J 공격/대화 · K 회피 · L 드릴 · H 회복 · I 가방"
+		hint.anchor_top = 1.0
+		hint.anchor_bottom = 1.0
+		hint.anchor_left = 0.5
+		hint.anchor_right = 0.5
+		hint.offset_left = -220
+		hint.offset_right = 220
+		hint.offset_top = -18
+		hint.offset_bottom = -4
+		hint.modulate.a = 0.6
+		add_child(hint)
 
 
 func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
@@ -56,59 +64,52 @@ func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
 	return l
 
 
-func show_message(text: String) -> void:
+func show_message(text: String, duration := 1.6) -> void:
 	_message.text = text
-	_message_t = 1.6
+	_message_t = duration
+	_message_len = duration
 
 
 func _process(delta: float) -> void:
-	_info.text = "웨이브 %d   처치 %d" % [main.wave, main.kills]
+	var st = main.state
+	var attr: String = st.weapon_attr()
+	var attr_text := ""
+	match attr:
+		"fire": attr_text = " · 화염"
+		"elec": attr_text = " · 전기"
+		"overload": attr_text = " · 과부하"
+	_info.text = "톱니 %d\n드릴 +%d%s" % [st.gears, st.weapon_level, attr_text]
+
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		var weak_name: String = Data.ATTR_INFO[boss.weak]["name"]
+		_boss_label.text = "고철 두더지 여왕  (약점: %s)" % weak_name
+		_boss_label.visible = true
+	else:
+		_boss_label.visible = false
+
 	_message_t = maxf(_message_t - delta, 0.0)
 	_message.modulate.a = clampf(_message_t / 0.4, 0.0, 1.0)
 	queue_redraw()
 
 
 func _draw() -> void:
+	var p = main.player
 	# 체력바 (왼쪽 위)
-	var ratio: float = main.player.hp_ratio()
-	var rect := Rect2(10, 10, 110, 9)
+	var ratio: float = p.hp_ratio()
+	var rect := Rect2(10, 8, 120, 10)
 	draw_rect(rect.grow(2), Color(0, 0, 0, 0.6))
 	draw_rect(rect, Color("3a1a1a"))
-	var col := Color("e05040") if ratio > 0.3 else Color("ff2a2a")
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x * ratio, rect.size.y)), col)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * ratio, rect.size.y)), Color("e05040") if ratio > 0.3 else Color("ff2a2a"))
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x * ratio, 3)), Color(1, 1, 1, 0.25))
+	draw_string(get_theme_default_font(), Vector2(136, 17), "%d/%d" % [p.hp, p.max_hp()], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
 
-
-func show_game_over() -> void:
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.0)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
-	create_tween().tween_property(dim, "color:a", 0.6, 0.6)
-
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.offset_left = -120
-	box.offset_right = 120
-	box.offset_top = -60
-	box.offset_bottom = 60
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 10)
-	add_child(box)
-
-	var title := _make_label(22, HORIZONTAL_ALIGNMENT_CENTER)
-	title.text = "쓰러졌다..."
-	box.add_child(title)
-
-	var stats := _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
-	stats.text = "웨이브 %d 도달 · 두더지 %d마리 처치" % [main.wave, main.kills]
-	box.add_child(stats)
-
-	var btn := Button.new()
-	btn.text = "다시 하기"
-	btn.custom_minimum_size = Vector2(120, 34)
-	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 11)
-	btn.pressed.connect(main.restart)
-	box.add_child(btn)
+	# 보스 체력바 (가운데 위)
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		var w := minf(size.x * 0.5, 320.0)
+		var br := Rect2(size.x / 2 - w / 2, 22, w, 7)
+		draw_rect(br.grow(2), Color(0, 0, 0, 0.7))
+		draw_rect(br, Color("3a1a1a"))
+		var bratio := clampf(float(boss.hp) / boss.max_hp, 0.0, 1.0)
+		draw_rect(Rect2(br.position, Vector2(br.size.x * bratio, br.size.y)), Color("c04030"))
+		# 절반 지점 표시 (갑옷이 벗겨지는 곳)
+		draw_line(br.position + Vector2(br.size.x / 2, 0), br.position + Vector2(br.size.x / 2, br.size.y), Color(1, 1, 1, 0.5), 1.0)

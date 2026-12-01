@@ -57,3 +57,10 @@ func _draw() -> void:
 	draw_circle(base, RADIUS + 6, Color(0, 0, 0, a * 0.5))
 	draw_arc(base, RADIUS + 6, 0, TAU, 32, Color(1, 1, 1, a), 2.0)
 	draw_circle(knob, 14, Color(1, 1, 1, a + 0.15))
+
+
+## 화면(가방 등)이 열릴 때 조이스틱을 놓은 상태로 되돌려요
+func reset() -> void:
+	_touch_index = -1
+	output = Vector2.ZERO
+	queue_redraw()

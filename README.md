@@ -5,15 +5,29 @@
 - 엔진: Godot 4.7 (GDScript, Compatibility 렌더러)
 - 플랫폼: 모바일 가로 화면, 2D 쿼터뷰
 
+플레이: https://donkeyju.github.io/underground/
+
 ## 조작
-- 폰: 왼쪽 화면 터치 = 조이스틱 / 오른쪽 버튼 = 공격(꾹 누르면 연속), 회피, 회전 드릴
-- PC: WASD 이동 · J 공격 · K 회피 · L 회전 드릴
+- 폰: 왼쪽 화면 터치 = 조이스틱 / 오른쪽 버튼 = 공격·대화(꾹 누르면 연속), 회피, 회전 드릴, 회복 / 오른쪽 위 = 가방
+- PC: WASD 이동 · J 공격/대화 · K 회피 · L 회전 드릴 · H 회복 · I 가방
+
+## PoC 2차 내용
+- 1층 맵: 지표 마을 → 폐허 들판 → 녹슨 땅굴 → 여왕의 둥지
+- 몬스터 3종(새끼 두더지, 부품 도둑쥐, 녹슨 경비봇) + 보스(고철 두더지 여왕, 2페이즈)
+- 드롭(톱니·고철·핵 부품·버섯 통조림·장비), 자석 줍기, 리스폰
+- 가방, 장비 4칸(등급 3단계), 작업대 강화, 고물상, 속성 상성(화염·전기·과부하)
+- 자동 저장 (브라우저 저장소)
 
 ## 폴더 구조
 - `scenes/main.tscn` — 시작 화면(장면)
-- `scripts/main.gd` — 게임 전체 진행 (웨이브, 화면 흔들림, 히트스톱)
-- `scripts/player.gd` — 굴착꾼 (이동, 3단 콤보, 회피, 스킬)
-- `scripts/mole.gd` — 새끼 두더지 몬스터
+- `scripts/data.gd` — **데이터 표** (아이템, 장비, 몬스터, 드롭률, 강화 비용) ← 숫자 조정은 여기서
+- `scripts/game_state.gd` — 가진 것(톱니, 가방, 장비), 능력치 계산, 저장
+- `scripts/main.gd` — 게임 전체 진행 (맵·몬스터 배치, 드롭, 리스폰, 손맛 효과)
+- `scripts/world_map.gd` — 1층 맵, 구역, 몬스터 굴, 마을 사람 위치
+- `scripts/player.gd` — 굴착꾼 (이동, 3단 콤보, 회피, 스킬, 속성 효과)
+- `scripts/enemy.gd` — 몬스터 공통 (맞기, 상성, 화상, 추적) / `mole.gd`, `rat.gd`, `bot.gd`, `queen.gd` — 몬스터별 행동
+- `scripts/pickup.gd`, `scripts/projectile.gd`, `scripts/npc.gd` — 떨어진 아이템, 여왕의 고철탄, 마을 사람
+- `scripts/ui_panels.gd` — 가방·작업대·고물상·촌장·클리어 화면
 - `scripts/joystick.gd`, `scripts/action_button.gd`, `scripts/hud.gd` — 화면 조작과 UI
 - `tests/` — 자동 플레이 테스트 (게임 빌드에는 포함 안 됨)
 

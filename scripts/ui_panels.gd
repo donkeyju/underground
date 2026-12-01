@@ -1,0 +1,440 @@
+extends Control
+## 게임 위에 뜨는 화면들: 가방, 작업대(할머니), 고물상, 촌장 대화, 1층 클리어
+## 화면이 열려 있는 동안에는 게임이 멈춰요 (get_tree().paused).
+
+const Data = preload("res://scripts/data.gd")
+const GameState = preload("res://scripts/game_state.gd")
+
+const GLYPHS := "◈▽ ◇△ ▲◈▽"   # 아이의 첫 고대어 (아직 해석 불가)
+
+var main
+var _current := ""
+var _selected = null          # 가방에서 고른 장비
+var _selected_equipped := false
+var _reset_armed := false
+
+
+func _ready() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = _make_theme()
+	main.state.changed.connect(func():
+		if visible:
+			_rebuild())
+
+
+func is_open() -> bool:
+	return visible
+
+
+func open(which: String) -> void:
+	_current = which
+	_selected = null
+	_reset_armed = false
+	visible = true
+	get_tree().paused = true
+	_rebuild()
+
+
+func close() -> void:
+	visible = false
+	_current = ""
+	get_tree().paused = false
+	main.state.save()
+	for c in get_children():
+		c.queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("bag") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+# ───────── 화면 틀 ─────────
+
+func _rebuild() -> void:
+	for c in get_children():
+		c.queue_free()
+
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 14
+	panel.offset_right = -14
+	panel.offset_top = 10
+	panel.offset_bottom = -10
+	add_child(panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var title := Label.new()
+	title.add_theme_font_size_override("font_size", 22)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_button("닫기", close, Vector2(64, 28)))
+
+	match _current:
+		"bag":
+			title.text = "가방"
+			_build_bag(box)
+		"smith":
+			title.text = "조립공 할머니의 작업대"
+			_build_smith(box)
+		"shop":
+			title.text = "고물상"
+			_build_shop(box)
+		"chief":
+			title.text = "촌장"
+			_build_chief(box)
+		"clear":
+			title.text = "1층 클리어!"
+			_build_clear(box)
+
+
+# ───────── 가방 ─────────
+
+func _build_bag(box: VBoxContainer) -> void:
+	var st = main.state
+	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 10)
+	box.add_child(cols)
+
+	# 왼쪽: 장착 중인 것
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(250, 0)
+	left.add_theme_constant_override("separation", 3)
+	cols.add_child(left)
+	left.add_child(_label("장착 중", Color("ffd27a")))
+	left.add_child(_label("%s +%d  (공격 ×%.2f)" % [Data.WEAPON_NAME, st.weapon_level, st.attack_mult()]))
+
+	var core_row := HBoxContainer.new()
+	core_row.add_child(_label("핵 칸 "))
+	for i in 2:
+		var cid: String = st.cores[i]
+		if cid == "":
+			var b := _button("비어있음", Callable(), Vector2(84, 24))
+			b.disabled = true
+			core_row.add_child(b)
+		else:
+			var b := _button(Data.ITEMS[cid]["name"] + " ×", func(): st.remove_core(i), Vector2(84, 24))
+			b.add_theme_color_override("font_color", Data.ITEMS[cid]["color"])
+			core_row.add_child(b)
+	left.add_child(core_row)
+	left.add_child(_label(_attr_desc(st.weapon_attr()), Color("c8b8a0")))
+
+	for slot in Data.EQUIP_SLOT_ORDER:
+		var eq = st.equipped[slot]
+		var slot_name: String = Data.EQUIP_SLOTS[slot]["name"]
+		if eq == null:
+			var b := _button("%s: (비어있음)" % slot_name, Callable(), Vector2(250, 24))
+			b.disabled = true
+			left.add_child(b)
+		else:
+			var b := _button("%s: %s  (%s)" % [slot_name, GameState.equip_name(eq), _stat_text(eq)],
+				func(): _select(eq, true), Vector2(250, 24))
+			b.add_theme_color_override("font_color", Data.GRADES[eq["grade"]]["color"])
+			if _selected == eq:
+				b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+			left.add_child(b)
+
+	left.add_child(_label("체력 %d · 방어 %d · 이동 +%d%%" % [st.max_hp(), st.defense(), int(round((st.speed_mult() - 1.0) * 100))], Color("c8b8a0")))
+
+	# 오른쪽: 재료와 가방 속 장비
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 3)
+	cols.add_child(right)
+	right.add_child(_label("톱니 %d · 고철 %d · 버섯 통조림 %d" % [st.gears, st.items["scrap"], st.items["potion"]], Color("e0c050")))
+
+	var core_have := HBoxContainer.new()
+	for cid in ["core_fire", "core_elec"]:
+		var n: int = st.items[cid]
+		var b := _button("%s %d개 끼우기" % [Data.ITEMS[cid]["name"], n], func(): st.insert_core(cid), Vector2(0, 24))
+		b.add_theme_color_override("font_color", Data.ITEMS[cid]["color"])
+		b.disabled = n <= 0 or not st.cores.has("")
+		core_have.add_child(b)
+	right.add_child(core_have)
+
+	right.add_child(_label("장비 가방 (%d/%d)" % [st.bag.size(), GameState.BAG_SIZE]))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(grid)
+	if st.bag.is_empty():
+		grid.add_child(_label("비어 있어요. 몬스터를 잡아 장비를 모아보세요!", Color("9a8a7a")))
+	for eq in st.bag:
+		var b := _button("%s\n%s" % [GameState.equip_name(eq), _stat_text(eq)], func(): _select(eq, false), Vector2(0, 34))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_color_override("font_color", Data.GRADES[eq["grade"]]["color"])
+		if _selected == eq:
+			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+		grid.add_child(b)
+
+	# 고른 장비 자세히 보기
+	var detail := HBoxContainer.new()
+	detail.add_theme_constant_override("separation", 6)
+	right.add_child(detail)
+	if _selected == null:
+		detail.add_child(_label("장비를 누르면 끼우거나 팔 수 있어요", Color("9a8a7a")))
+		return
+	var eq: Dictionary = _selected
+	var info := _label("%s · %s" % [GameState.equip_name(eq), _compare_text(eq)], Data.GRADES[eq["grade"]]["color"])
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(info)
+	if _selected_equipped:
+		detail.add_child(_button("해제", func():
+			st.unequip(eq["slot"])
+			_selected = null, Vector2(54, 28)))
+	else:
+		detail.add_child(_button("장착", func():
+			st.equip(eq)
+			_selected = null, Vector2(54, 28)))
+		detail.add_child(_button("판매 +%d" % GameState.equip_sell_price(eq), func():
+			st.sell(eq)
+			_selected = null, Vector2(76, 28)))
+
+
+func _select(eq: Dictionary, equipped: bool) -> void:
+	_selected = eq
+	_selected_equipped = equipped
+	_rebuild()
+
+
+func _stat_text(eq: Dictionary) -> String:
+	return "%s %d" % [Data.EQUIP_SLOTS[eq["slot"]]["stat_name"], GameState.equip_stat(eq)]
+
+
+func _compare_text(eq: Dictionary) -> String:
+	var mine: int = GameState.equip_stat(eq)
+	var cur = main.state.equipped[eq["slot"]]
+	var s := _stat_text(eq)
+	if _selected_equipped or cur == null:
+		return s
+	var diff: int = mine - GameState.equip_stat(cur)
+	if diff == 0:
+		return "%s (같음)" % s
+	return "%s (%s%d)" % [s, "▲" if diff > 0 else "▼", absi(diff)]
+
+
+func _attr_desc(attr: String) -> String:
+	match attr:
+		"fire": return "속성: 화염 — 맞은 적이 불타요"
+		"elec": return "속성: 전기 — 옆의 적에게 튀어요"
+		"overload": return "속성: 과부하 — 화상+연쇄, 3타째에 폭발!"
+	return "속성: 없음 — 핵 부품을 끼워보세요"
+
+
+# ───────── 작업대 (강화) ─────────
+
+func _build_smith(box: VBoxContainer) -> void:
+	var st = main.state
+	box.add_child(_talk("할머니: 고철이랑 톱니만 가져와. 확실하게 단단히 조여주지. 실패 같은 건 없어."))
+	box.add_child(_label("가진 것: 톱니 %d · 고철 %d" % [st.gears, st.items["scrap"]], Color("e0c050")))
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+
+	# 무기
+	var lv: int = st.weapon_level
+	if lv >= Data.WEAPON_MAX_LEVEL:
+		list.add_child(_enhance_row("%s +%d (최대)" % [Data.WEAPON_NAME, lv], [], Callable(), Color("ffd27a")))
+	else:
+		var now_m := 1.0 + Data.WEAPON_LEVEL_BONUS * lv
+		var next_m := 1.0 + Data.WEAPON_LEVEL_BONUS * (lv + 1)
+		list.add_child(_enhance_row("%s +%d → +%d  (무기 공격 ×%.2f → ×%.2f)" % [Data.WEAPON_NAME, lv, lv + 1, now_m, next_m],
+			st.weapon_enhance_cost(), func(): _do_enhance(st.enhance_weapon()), Color("ffd27a")))
+
+	# 장착한 장비
+	var any := false
+	for slot in Data.EQUIP_SLOT_ORDER:
+		var eq = st.equipped[slot]
+		if eq == null:
+			continue
+		any = true
+		var col: Color = Data.GRADES[eq["grade"]]["color"]
+		if eq["level"] >= Data.EQUIP_MAX_LEVEL:
+			list.add_child(_enhance_row("%s (최대)" % GameState.equip_name(eq), [], Callable(), col))
+			continue
+		var next: Dictionary = eq.duplicate()
+		next["level"] += 1
+		var stat_name: String = Data.EQUIP_SLOTS[slot]["stat_name"]
+		list.add_child(_enhance_row("%s → +%d  (%s %d → %d)" % [GameState.equip_name(eq), eq["level"] + 1, stat_name, GameState.equip_stat(eq), GameState.equip_stat(next)],
+			Data.equip_enhance_cost(eq["level"]), func(): _do_enhance(st.enhance_equipment(eq)), col))
+	if not any:
+		list.add_child(_label("장착한 장비가 없어요. 가방에서 장비를 끼우면 여기서 강화할 수 있어요.", Color("9a8a7a")))
+	box.add_child(_label("핵 부품은 가방에서 무기에 끼울 수 있어요.", Color("9a8a7a")))
+
+
+func _enhance_row(text: String, cost: Array, on_press: Callable, col: Color) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var l := _label(text, col)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(l)
+	if cost.is_empty():
+		return row
+	var cl := _label("고철 %d · 톱니 %d" % [cost[0], cost[1]], Color("c8b8a0"))
+	row.add_child(cl)
+	var b := _button("강화", on_press, Vector2(56, 28))
+	b.disabled = not main.state.can_afford(cost)
+	row.add_child(b)
+	return row
+
+
+func _do_enhance(ok: bool) -> void:
+	if ok:
+		main.spawn_burst(main.player.position + Vector2(0, -12), Color("ffd27a"), 14, 120.0)
+
+
+# ───────── 고물상 ─────────
+
+func _build_shop(box: VBoxContainer) -> void:
+	var st = main.state
+	box.add_child(_talk("고물상: 뭐든 사고팔지. 땅굴 들어가기 전엔 통조림 꼭 챙겨가라고."))
+	box.add_child(_label("가진 것: 톱니 %d · 버섯 통조림 %d개" % [st.gears, st.items["potion"]], Color("e0c050")))
+	var b := _button("버섯 통조림 사기  (%d 톱니, 체력 +%d)" % [Data.POTION_PRICE, Data.POTION_HEAL], func(): st.buy_potion(), Vector2(0, 32))
+	b.disabled = st.gears < Data.POTION_PRICE
+	box.add_child(b)
+
+	var normals: Array = st.bag.filter(func(e): return e["grade"] == 0 and e["level"] == 0)
+	var total := 0
+	for e in normals:
+		total += GameState.equip_sell_price(e)
+	var sb := _button("가방 속 일반 등급 장비 %d개 모두 팔기  (+%d 톱니)" % [normals.size(), total], func():
+		for e in normals:
+			st.sell(e), Vector2(0, 32))
+	sb.disabled = normals.is_empty()
+	box.add_child(sb)
+	box.add_child(_label("장비는 가방에서 하나씩 팔 수도 있어요.", Color("9a8a7a")))
+
+
+# ───────── 촌장 ─────────
+
+func _build_chief(box: VBoxContainer) -> void:
+	var st = main.state
+	if not st.queen_defeated:
+		box.add_child(_talk("촌장: 요즘 마을 땅이 자꾸 꺼진다네. 근처 고철도 씨가 말랐고… 동쪽 끝 둥지에서 큰 놈이 땅을 파먹고 있다더군."))
+		box.add_child(_talk("폐허 들판에서 고철과 톱니를 모아 할머니께 무기를 손봐 달라고 하게. 지금 그대로 가면 못 이겨."))
+		box.add_child(_talk("두더지는 불에 약하고, 녹슨 경비봇은 전기에 약하다네. 핵 부품을 구하면 무기에 끼워 보게."))
+	else:
+		box.add_child(_talk("촌장: 여왕을 쓰러뜨렸다고? 땅 꺼짐이 멈췄어! 자네 덕분이야."))
+		box.add_child(_talk("그 빛나는 유물… 우리 집 벽에 대대로 걸려 있던 장식과 같은 무늬로군. 대체 어디서 온 걸까."))
+		box.add_child(_label("고대어: " + GLYPHS + "  (해석할 수 없다)", Color("7af0e0")))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	var rb := _button("정말 지울까요? 한 번 더 누르면 처음부터 시작해요" if _reset_armed else "기록 지우고 처음부터", _on_reset, Vector2(0, 26))
+	rb.add_theme_color_override("font_color", Color("ff9a8a") if _reset_armed else Color("9a8a7a"))
+	box.add_child(rb)
+
+
+func _on_reset() -> void:
+	if not _reset_armed:
+		_reset_armed = true
+		_rebuild()
+		return
+	main.state.reset_save()
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+
+# ───────── 1층 클리어 ─────────
+
+func _build_clear(box: VBoxContainer) -> void:
+	box.add_child(_talk("여왕의 몸속에서 빛나는 유물이 굴러 나왔다. 표면에 낯선 기호가 새겨져 있다."))
+	var g := _label(GLYPHS, Color("7af0e0"))
+	g.add_theme_font_size_override("font_size", 22)
+	g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(g)
+	box.add_child(_label("(아직 무슨 뜻인지 알 수 없다. 해독 수첩에 기록되었다)", Color("9a8a7a")))
+	box.add_child(_talk("땅 꺼짐이 멈췄다. 여왕이 판 땅굴은 더 깊은 아래로 이어져 있다…  2층은 다음 업데이트에서!"))
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(spacer)
+	box.add_child(_button("계속 파밍하기", close, Vector2(0, 32)))
+
+
+# ───────── 도우미 ─────────
+
+func _label(text: String, col := Color("f0e6d8")) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", col)
+	return l
+
+
+func _talk(text: String) -> Label:
+	var l := _label(text)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(200, 0)
+	return l
+
+
+func _button(text: String, on_press: Callable, min_size: Vector2) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	if on_press.is_valid():
+		b.pressed.connect(on_press)
+	return b
+
+
+func _box(bg: Color, border: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(3)
+	s.content_margin_left = 6
+	s.content_margin_right = 6
+	s.content_margin_top = 2
+	s.content_margin_bottom = 2
+	return s
+
+
+func _make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 11
+	var panel := _box(Color("2a1f19"), Color("8a6a4a"))
+	panel.set_border_width_all(2)
+	panel.set_corner_radius_all(5)
+	panel.content_margin_left = 12
+	panel.content_margin_right = 12
+	panel.content_margin_top = 8
+	panel.content_margin_bottom = 8
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("normal", "Button", _box(Color("4a3a2e"), Color("6a5440")))
+	t.set_stylebox("hover", "Button", _box(Color("5a4a3a"), Color("8a6a4a")))
+	t.set_stylebox("pressed", "Button", _box(Color("3a2e24"), Color("ffd27a")))
+	t.set_stylebox("disabled", "Button", _box(Color("2f2620"), Color("3f3428")))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", Color("f0e6d8"))
+	t.set_color("font_disabled_color", "Button", Color("6a5e52"))
+	t.set_color("font_color", "Label", Color("f0e6d8"))
+	return t

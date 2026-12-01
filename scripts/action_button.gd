@@ -12,12 +12,14 @@ var cooldown_source: Callable     # 남은 쿨타임 비율(0~1)을 알려주는
 
 var _touch_index := -1
 var _held := false
+var _label: Label
 var _press_anim := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var label := Label.new()
+	_label = label
 	label.text = label_text
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,3 +77,14 @@ func _draw() -> void:
 			var ang := -PI / 2.0 + TAU * cd * float(i) / steps
 			pts.append(c + Vector2(cos(ang), sin(ang)) * r)
 		draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
+
+
+func set_label(text: String) -> void:
+	if _label and _label.text != text:
+		_label.text = text
+
+
+## 눌린 상태를 강제로 풀어요 (화면이 열릴 때)
+func reset() -> void:
+	_touch_index = -1
+	_set_held(false)

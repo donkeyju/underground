@@ -8,9 +8,10 @@ extends CharacterBody2D
 
 enum State { NORMAL, ATTACK, DODGE, SKILL, DEAD }
 
+const Data = preload("res://scripts/data.gd")
+
 # ───────── 조절 수치 (손맛을 바꾸고 싶으면 여기 숫자를 바꿔요) ─────────
-const MOVE_SPEED := 115.0
-const MAX_HP := 100
+# 이동 속도·최대 체력은 장비에 따라 달라져서 data.gd와 game_state.gd에서 계산해요
 const AUTO_AIM_RANGE := 90.0   # 이 거리 안의 가장 가까운 적을 자동으로 바라봐요
 
 ## 3단 콤보: 각 타격의 데미지, 사거리, 밀쳐내는 힘, 동작 시간, 앞으로 나가는 힘
@@ -39,7 +40,8 @@ var arena: Rect2
 var joystick
 
 # ───────── 현재 상태 ─────────
-var hp := MAX_HP
+var hp := 100
+var _potion_cd := 0.0
 var state := State.NORMAL
 var facing := Vector2.RIGHT     # 바라보는 방향
 var attack_held := false        # 공격 버튼을 누르고 있는지 (꾹 누르면 연속 공격)
@@ -73,6 +75,7 @@ func _ready() -> void:
 	circle.radius = 7.0
 	shape.shape = circle
 	add_child(shape)
+	hp = max_hp()
 
 
 func _physics_process(delta: float) -> void:
@@ -82,6 +85,8 @@ func _physics_process(delta: float) -> void:
 	_invincible = maxf(_invincible - delta, 0.0)
 	_flash = maxf(_flash - delta, 0.0)
 	_slash_timer = maxf(_slash_timer - delta, 0.0)
+	_potion_cd = maxf(_potion_cd - delta, 0.0)
+	hp = mini(hp, max_hp())   # 작업복을 벗으면 최대 체력이 줄어요
 	_knock = _knock.move_toward(Vector2.ZERO, 900.0 * delta)
 	_update_trail(delta)
 
@@ -100,11 +105,13 @@ func _physics_process(delta: float) -> void:
 		try_dodge()
 	if Input.is_action_just_pressed("skill"):
 		try_skill()
+	if Input.is_action_just_pressed("potion"):
+		try_potion()
 	var wants_attack := attack_held or Input.is_action_pressed("attack") or _attack_buffered
 
 	match state:
 		State.NORMAL:
-			velocity = input_dir * MOVE_SPEED
+			velocity = input_dir * _move_speed()
 			if input_dir.length() > 0.1:
 				facing = input_dir.normalized()
 			_combo_timer += delta
@@ -138,7 +145,7 @@ func _physics_process(delta: float) -> void:
 
 		State.SKILL:
 			_state_timer += delta
-			velocity = input_dir * MOVE_SPEED * 0.55
+			velocity = input_dir * _move_speed() * 0.55
 			_skill_tick_timer -= delta
 			if _skill_tick_timer <= 0.0:
 				_skill_tick_timer = SKILL_TICK
@@ -167,8 +174,21 @@ func queue_attack() -> void:
 	_attack_buffered = true
 
 
+func _move_speed() -> float:
+	return Data.PLAYER_BASE_SPEED * main.state.speed_mult()
+
+
+func max_hp() -> int:
+	return main.state.max_hp()
+
+
 func _start_attack() -> void:
 	_attack_buffered = false
+	# 마을 사람 옆이면 공격 대신 대화
+	if main.nearby_npc != null:
+		attack_held = false
+		main.interact()
+		return
 	state = State.ATTACK
 	_state_timer = 0.0
 	_hit_done = false
@@ -181,13 +201,16 @@ func _start_attack() -> void:
 func _do_attack_hit(a: Dictionary) -> void:
 	var is_finisher := _combo_index == COMBO.size() - 1
 	var hit_center: Vector2 = position + facing * (a["reach"] * 0.6)
+	var dmg: float = a["damage"] * main.state.attack_mult()
+	var attr: String = main.state.weapon_attr()
 	var hit_any := false
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not e.can_be_hit():
 			continue
 		if e.position.distance_to(hit_center) <= a["reach"] + e.body_radius():
 			var dir: Vector2 = (e.position - position).normalized()
-			e.take_hit(a["damage"], dir, a["knock"], is_finisher)
+			e.take_hit(dmg, dir, a["knock"], is_finisher, attr)
+			_apply_attr_effects(e, dmg, attr)
 			hit_any = true
 	_slash_timer = 0.12
 	_slash_dir = facing
@@ -195,6 +218,36 @@ func _do_attack_hit(a: Dictionary) -> void:
 	if hit_any:
 		main.hitstop(0.09 if is_finisher else 0.045)
 		main.shake(5.0 if is_finisher else 2.0)
+		# 과부하(화염+전기): 마무리 공격에 폭발
+		if is_finisher and attr == "overload":
+			_overload_explosion(hit_center, dmg)
+
+
+## 속성 효과: 화염 = 화상, 전기 = 옆 적에게 연쇄
+func _apply_attr_effects(target, dmg: float, attr: String) -> void:
+	if attr == "fire" or attr == "overload":
+		target.apply_burn()
+	if attr == "elec" or attr == "overload":
+		var best = null
+		var best_d: float = Data.CHAIN_RANGE
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if e == target or not e.can_be_hit():
+				continue
+			var d: float = e.position.distance_to(target.position)
+			if d < best_d:
+				best_d = d
+				best = e
+		if best:
+			main.spawn_lightning(target.position + Vector2(0, -8), best.position + Vector2(0, -8))
+			best.take_hit(dmg * Data.CHAIN_RATIO, Vector2.ZERO, 0.0, false, "elec")
+
+
+func _overload_explosion(center: Vector2, dmg: float) -> void:
+	main.spawn_explosion(center, Data.OVERLOAD_RADIUS)
+	main.shake(8.0)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.can_be_hit() and e.position.distance_to(center) <= Data.OVERLOAD_RADIUS + e.body_radius():
+			e.take_hit(dmg * Data.OVERLOAD_RATIO, (e.position - center).normalized(), 160.0, true, "overload")
 
 
 func _nearest_enemy(max_dist: float):
@@ -246,7 +299,10 @@ func _skill_hit() -> void:
 			continue
 		if e.position.distance_to(position) <= SKILL_RADIUS + e.body_radius():
 			var dir: Vector2 = (e.position - position).normalized()
-			e.take_hit(SKILL_DAMAGE, dir, 70.0, false)
+			var attr: String = main.state.weapon_attr()
+			e.take_hit(SKILL_DAMAGE * main.state.attack_mult(), dir, 70.0, false, attr)
+			if attr == "fire" or attr == "overload":
+				e.apply_burn()
 			hit_any = true
 	if hit_any:
 		main.shake(1.5)
@@ -255,9 +311,23 @@ func _skill_hit() -> void:
 
 # ───────── 맞았을 때 ─────────
 
+# ───────── 회복 아이템 ─────────
+
+func try_potion() -> void:
+	if state == State.DEAD or _potion_cd > 0.0 or hp >= max_hp():
+		return
+	if main.state.use_potion():
+		_potion_cd = 1.0
+		var before := hp
+		hp = mini(hp + Data.POTION_HEAL, max_hp())
+		main.spawn_damage_number(position, hp - before, false, Color("6fdc6f"))
+		main.spawn_burst(position + Vector2(0, -12), Color("8fec8f"), 10, 70.0)
+
+
 func take_damage(amount: int, from_pos: Vector2) -> void:
 	if state == State.DEAD or _invincible > 0.0:
 		return
+	amount = maxi(1, amount - main.state.defense())   # 방어력만큼 덜 아파요
 	hp -= amount
 	_invincible = INVINCIBLE_AFTER_HIT
 	_flash = 0.12
@@ -271,8 +341,17 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 		main.on_player_died()
 
 
+func respawn(pos: Vector2) -> void:
+	position = pos
+	hp = max_hp()
+	state = State.NORMAL
+	_invincible = 1.5
+	_knock = Vector2.ZERO
+	_trail.clear()
+
+
 func hp_ratio() -> float:
-	return float(hp) / MAX_HP
+	return clampf(float(hp) / max_hp(), 0.0, 1.0)
 
 
 func dodge_cooldown_ratio() -> float:
