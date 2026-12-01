@@ -44,6 +44,7 @@ func close() -> void:
 	_current = ""
 	get_tree().paused = false
 	main.state.save()
+	main.end_cinematic()
 	for c in get_children():
 		c.queue_free()
 

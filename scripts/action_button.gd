@@ -63,11 +63,12 @@ func _draw() -> void:
 	var r := radius * (1.0 - _press_anim * 0.1)
 	var cd: float = cooldown_source.call() if cooldown_source.is_valid() else 0.0
 
-	draw_circle(c + Vector2(0, 2), r, Color(0, 0, 0, 0.35))
+	# 반투명: 버튼 밑의 적과 공격 예고가 보이게 (누르고 있을 때만 조금 진해짐)
+	draw_circle(c + Vector2(0, 2), r, Color(0, 0, 0, 0.15))
 	var col := base_color.darkened(0.3) if _held else base_color
-	col.a = 0.8
+	col.a = 0.7 if _held else 0.42
 	draw_circle(c, r, col)
-	draw_arc(c, r, 0, TAU, 32, Color(1, 1, 1, 0.55), 2.0)
+	draw_arc(c, r, 0, TAU, 32, Color(1, 1, 1, 0.4), 2.0)
 
 	# 쿨타임: 남은 만큼 어둡게 덮어요 (시계 방향으로 줄어듦)
 	if cd > 0.0:

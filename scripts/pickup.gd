@@ -43,7 +43,7 @@ func _ready() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.size = Vector2(120, 14)
 		l.position = Vector2(-60, -26)
-		l.scale = Vector2(0.8, 0.8)
+		l.scale = Vector2.ONE / 2.15 * 1.05   # 카메라 확대 상쇄
 		l.pivot_offset = Vector2(60, 7)
 		add_child(l)
 

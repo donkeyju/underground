@@ -18,7 +18,8 @@ func _ready() -> void:
 	label.add_theme_constant_override("outline_size", 4)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.size = Vector2(100, 16)
-	label.position = Vector2(-50, -66)
+	label.scale = Vector2.ONE / 2.15 * 1.3   # 카메라 확대와 상관없이 읽기 좋은 크기로
+	label.position = Vector2(-50 * label.scale.x, -62)
 	add_child(label)
 
 

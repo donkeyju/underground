@@ -142,6 +142,7 @@ func _ready() -> void:
 
 	# ── 화면 UI (어둠 영향 없음) ──
 	var ui := CanvasLayer.new()
+	ui.visible = not OS.get_cmdline_user_args().has("--noui")
 	add_child(ui)
 	var hud := Node2D.new()
 	var gear_tex := _tex("gear")
@@ -187,5 +188,6 @@ func _ready() -> void:
 	ui.add_child(zone)
 
 	await get_tree().create_timer(1.5).timeout
-	get_viewport().get_texture().get_image().save_png("/tmp/preview2x.png")
+	var out := "/tmp/preview2x_noui.png" if not ui.visible else "/tmp/preview2x.png"
+	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()

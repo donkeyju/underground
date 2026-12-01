@@ -47,6 +47,16 @@ var _transitioning := false
 
 var _spawns: Array = []   # 몬스터 굴별 상태
 var _shake_strength := 0.0
+
+## 화면 크기 기준: 480×270 화면에 주인공(키 48픽셀)이 보이는 것과 같은 비율이 되게 카메라를 확대해요.
+## (지금은 그림을 코드로 그려서 카메라 확대로 맞추고, 나중에 픽셀아트 그림으로 바꿀 때
+##  내부 해상도 자체를 480×270으로 바꿀 예정이에요. 메뉴·버튼은 읽기 좋게 따로 둬요)
+const BASE_ZOOM := 2.15
+const LEAD_DIST := 38.0        # 이동 방향으로 카메라를 앞당기는 거리
+var _lead := Vector2.ZERO
+var _zoom_mult := 1.0          # 연출용 확대 배율 (1 = 평소)
+var _focus = null              # 연출 중 카메라가 바라볼 곳 (없으면 null)
+var _zoom_tween: Tween
 var _save_dirty := false
 var _save_timer := 0.0
 
@@ -74,7 +84,7 @@ func _ready() -> void:
 
 	# 3) 카메라
 	camera = Camera2D.new()
-	camera.zoom = Vector2(1.3, 1.3)
+	camera.zoom = Vector2(BASE_ZOOM, BASE_ZOOM)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
 	add_child(camera)
@@ -191,9 +201,15 @@ func _make_button(parent: Control, text: String, radius: float, offset: Vector2,
 
 
 func _process(delta: float) -> void:
-	camera.position = player.position
+	# 카메라 앞당기기: 움직이는 방향으로 살짝 앞을 보여주고, 멈추면 천천히 가운데로
+	var target_lead := Vector2.ZERO
+	if player.velocity.length() > 20.0 and player.hp > 0:
+		target_lead = player.velocity.normalized() * LEAD_DIST
+	_lead = _lead.lerp(target_lead, clampf(2.2 * delta, 0.0, 1.0))
+	camera.position = (_focus if _focus != null else player.position + _lead)
+	camera.zoom = Vector2.ONE * BASE_ZOOM * _zoom_mult
 	if _shake_strength > 0.1:
-		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake_strength
+		camera.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake_strength * 0.6
 		_shake_strength = lerpf(_shake_strength, 0.0, 12.0 * delta)
 	else:
 		camera.offset = Vector2.ZERO
@@ -442,7 +458,32 @@ func collect(p) -> void:
 
 # ───────── 보스 ─────────
 
+## 연출용 일시 확대: mult배로 확대했다가 hold초 뒤 원래대로 (focus가 있으면 그곳을 비춤)
+func cinematic_zoom(mult: float, hold: float, focus = null) -> void:
+	if _zoom_tween:
+		_zoom_tween.kill()
+	_focus = focus
+	_zoom_tween = create_tween()
+	_zoom_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_zoom_tween.tween_property(self, "_zoom_mult", mult, 0.35).set_trans(Tween.TRANS_SINE)
+	if hold > 0.0:
+		_zoom_tween.tween_interval(hold)
+		_zoom_tween.tween_callback(func(): _focus = null)
+		_zoom_tween.tween_property(self, "_zoom_mult", 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+
+
+## 대화가 끝나면 원래 화면으로
+func end_cinematic() -> void:
+	if _zoom_tween:
+		_zoom_tween.kill()
+	_focus = null
+	_zoom_tween = create_tween()
+	_zoom_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_zoom_tween.tween_property(self, "_zoom_mult", 1.0, 0.4).set_trans(Tween.TRANS_SINE)
+
+
 func on_boss_start(q) -> void:
+	cinematic_zoom(1.3, 1.6, q.position + Vector2(0, -20))
 	hud.boss = q
 	hud.show_message("고철 두더지 여왕이 깨어났다!", 2.0)
 
@@ -489,6 +530,10 @@ func _open_ui(which: String) -> void:
 	for k in buttons:
 		buttons[k].reset()
 	joystick.reset()
+	# 마을 사람과 대화할 땐 두 사람 사이를 살짝 확대
+	if nearby_npc != null and which == nearby_npc.npc_id:
+		_lead = Vector2.ZERO
+		cinematic_zoom(1.35, 0.0, (player.position + nearby_npc.position) / 2.0 + Vector2(0, -14))
 	ui.open(which)
 
 
