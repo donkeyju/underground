@@ -67,9 +67,9 @@ var _trail: Array = []          # 회피할 때 남는 잔상 위치들
 
 func _ready() -> void:
 	add_to_group("player")
-	# 충돌: 플레이어는 몬스터를 통과해요 (밀려서 갇히는 답답함 방지)
+	# 충돌: 몬스터는 통과하고(밀려서 갇히는 답답함 방지), 건물·바위 같은 지형물(레이어 값 4)에는 막혀요
 	collision_layer = 1
-	collision_mask = 0
+	collision_mask = 4
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = 7.0
@@ -341,8 +341,11 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 		main.on_player_died()
 
 
-func respawn(pos: Vector2) -> void:
-	position = pos
+func make_invincible(sec: float) -> void:
+	_invincible = maxf(_invincible, sec)
+
+
+func respawn() -> void:
 	hp = max_hp()
 	state = State.NORMAL
 	_invincible = 1.5

@@ -1,4 +1,5 @@
 extends Node
+const Pickup = preload("res://scripts/pickup.gd")
 ## 자동 테스트: 봇이 파밍 → 강화 → 보스전까지 대신 플레이하면서 오류를 확인하고 스크린샷을 찍어요.
 ## (게임에는 포함되지 않는 개발용 파일)
 
@@ -33,8 +34,8 @@ func _process(delta: float) -> void:
 
 	if t > 1.0 and not _shots.has("00_village"):
 		_shot("00_village")
-		p.position = Vector2(-450, 0)
-	if t > 3.0:
+		main.change_map("field", "west")
+	if t > 2.5 and not _shots.has("01_field"):
 		_shot("01_field")
 
 	match phase:
@@ -62,7 +63,7 @@ func _process(delta: float) -> void:
 			if _log_t > 0.5:
 				_shot("02_bag")
 				if not st.bag.is_empty() and main.ui._selected == null:
-					main.ui._select(st.bag[0], false)
+					main.ui._on_doll_slot("helmet")
 			if _log_t > 0.8:
 				_shot("03_bag_selected")
 				main.ui.close()
@@ -92,7 +93,13 @@ func _process(delta: float) -> void:
 				_shot("06_shop")
 				main.ui.close()
 				p.hp = p.max_hp()
-				p.position = Vector2(1120, 0)
+				main.load_map("tunnel", "west")
+				phase = "tunnel"
+				_log_t = 0.0
+		"tunnel":
+			if _log_t > 1.0:
+				_shot("06b_tunnel")
+				main.load_map("nest", "west")
 				phase = "boss"
 		"boss":
 			_fight(p, 600.0)
@@ -125,6 +132,18 @@ func _fight(p, rng: float) -> void:
 	if p.hp < p.max_hp() * 0.4:
 		p.try_potion()
 	var target = p._nearest_enemy(rng)
+	# 근처에 적이 없으면 떨어진 아이템 주으러 가기
+	if phase == "farm" and (target == null or p.position.distance_to(target.position) > 120.0):
+		var best = null
+		var bd := 160.0
+		for c in main.world.get_children():
+			if c is Pickup and c.position.distance_to(p.position) < bd:
+				bd = c.position.distance_to(p.position)
+				best = c
+		if best:
+			main.joystick.output = (best.position - p.position).normalized()
+			p.attack_held = false
+			return
 	if phase == "boss" and main.queen != null and not main.queen.dead:
 		target = main.queen
 		# 여왕이 땅속에 있을 땐 피해 다니기
@@ -145,4 +164,4 @@ func _fight(p, rng: float) -> void:
 			p.try_skill()
 	else:
 		p.attack_held = false
-		main.joystick.output = Vector2(1, 0) if phase == "boss" else Vector2(1, randf_range(-0.3, 0.3)).normalized()
+		main.joystick.output = Vector2(1, 0) if phase == "boss" else Vector2(1, 0.2 * sin(t)).normalized()

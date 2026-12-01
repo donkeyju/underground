@@ -1,7 +1,9 @@
 extends Node2D
-## 땅에 떨어진 아이템. 톡 튀어나와 떨어지고, 플레이어가 가까이 오면 자석처럼 빨려 들어가요.
+## 땅에 떨어진 아이템. 톡 튀어나와 떨어지고, 플레이어가 '위로 지나가면' 주워져요.
+## 필요 없는 건 피해서 지나가면 안 주워요. 장비와 핵 부품은 이름표가 떠서 뭔지 알 수 있어요.
 
 const Data = preload("res://scripts/data.gd")
+const GameState = preload("res://scripts/game_state.gd")
 
 var main
 var player
@@ -10,19 +12,40 @@ var amount := 1
 var item_id := ""
 var equip: Dictionary = {}
 
-const MAGNET_RANGE := 70.0
+const PICKUP_RANGE := 13.0   # 이 거리 안으로 밟고 지나가면 주워요
 const LIFETIME := 120.0
 
 var _vel := Vector2.ZERO
 var _h := 0.0               # 공중 높이
 var _vh := 0.0              # 위로 튀는 속도
 var _t := 0.0
-var _magnet := false
 
 
 func _ready() -> void:
 	_vel = Vector2(randf_range(-55, 55), randf_range(-30, 30))
 	_vh = randf_range(110, 150)
+	# 장비·핵 부품은 이름표
+	var label_text := ""
+	var col := Color.WHITE
+	if kind == "equip":
+		label_text = GameState.equip_name(equip)
+		col = Data.GRADES[equip["grade"]]["color"]
+	elif kind == "item" and item_id.begins_with("core"):
+		label_text = Data.ITEMS[item_id]["name"]
+		col = Data.ITEMS[item_id]["color"]
+	if label_text != "":
+		var l := Label.new()
+		l.text = label_text
+		l.add_theme_font_size_override("font_size", 11)
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		l.add_theme_constant_override("outline_size", 3)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.size = Vector2(120, 14)
+		l.position = Vector2(-60, -26)
+		l.scale = Vector2(0.8, 0.8)
+		l.pivot_offset = Vector2(60, 7)
+		add_child(l)
 
 
 func _physics_process(delta: float) -> void:
@@ -34,17 +57,11 @@ func _physics_process(delta: float) -> void:
 		position += _vel * delta
 		if _h <= 0.0 and _vh < 0.0:
 			_vh = 0.0
-	# 2) 자석
-	var d := position.distance_to(player.position)
-	if _t > 0.45 and player.hp > 0 and d < MAGNET_RANGE:
-		_magnet = true
-	if _magnet:
-		var speed := 120.0 + (MAGNET_RANGE - minf(d, MAGNET_RANGE)) * 6.0
-		position = position.move_toward(player.position, speed * delta)
-		if d < 10.0:
-			main.collect(self)
-			queue_free()
-			return
+	# 2) 땅에 떨어진 뒤, 플레이어가 밟으면 줍기
+	if _t > 0.4 and _h <= 0.0 and player.hp > 0 and position.distance_to(player.position) < PICKUP_RANGE:
+		main.collect(self)
+		queue_free()
+		return
 	if _t > LIFETIME:
 		queue_free()
 	queue_redraw()

@@ -6,7 +6,9 @@ extends Node2D
 
 const Data = preload("res://scripts/data.gd")
 const GameState = preload("res://scripts/game_state.gd")
-const WorldMap = preload("res://scripts/world_map.gd")
+const Maps = preload("res://scripts/maps.gd")
+const MapView = preload("res://scripts/map_view.gd")
+const Prop = preload("res://scripts/prop.gd")
 const Player = preload("res://scripts/player.gd")
 const Npc = preload("res://scripts/npc.gd")
 const Pickup = preload("res://scripts/pickup.gd")
@@ -23,8 +25,6 @@ const MONSTER_SCRIPTS := {
 	"queen": preload("res://scripts/queen.gd"),
 }
 
-const BOUNDS := WorldMap.BOUNDS
-const NEST_RECT := Rect2(900, -420, 550, 840)
 
 var state                 # 가진 것들 (game_state.gd)
 var world: Node2D         # 캐릭터들이 들어가는 곳 (y 좌표 순서로 앞뒤가 정해짐)
@@ -38,9 +38,14 @@ var buttons := {}
 var npcs: Array = []
 var nearby_npc = null
 var queen = null
+var map_id := ""             # 지금 있는 맵
+var map_data: Dictionary
+var bounds := Rect2()        # 지금 맵의 범위
+var _map_view: Node2D
+var _fade: ColorRect
+var _transitioning := false
 
 var _spawns: Array = []   # 몬스터 굴별 상태
-var _zone_id := ""
 var _shake_strength := 0.0
 var _save_dirty := false
 var _save_timer := 0.0
@@ -54,10 +59,7 @@ func _ready() -> void:
 	state.load_save()
 	state.changed.connect(func(): _save_dirty = true)
 
-	# 1) 맵
-	add_child(WorldMap.new())
-
-	# 2) 캐릭터 층 (y_sort: 화면 아래쪽에 있는 게 앞에 그려짐)
+	# 1) 캐릭터 층 (y_sort: 화면 아래쪽에 있는 게 앞에 그려짐. 건물·바위도 여기에 들어가요)
 	world = Node2D.new()
 	world.y_sort_enabled = true
 	add_child(world)
@@ -65,45 +67,23 @@ func _ready() -> void:
 	fx_layer.z_index = 50
 	add_child(fx_layer)
 
-	# 3) 마을 사람
-	for n in WorldMap.NPCS:
-		var npc := Npc.new()
-		npc.npc_id = n["id"]
-		npc.npc_name = n["name"]
-		npc.position = n["pos"]
-		world.add_child(npc)
-		npcs.append(npc)
-
-	# 4) 플레이어
+	# 2) 플레이어
 	player = Player.new()
 	player.main = self
-	player.arena = BOUNDS
-	player.position = WorldMap.PLAYER_START
 	world.add_child(player)
 
-	# 5) 카메라
+	# 3) 카메라
 	camera = Camera2D.new()
 	camera.zoom = Vector2(1.3, 1.3)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 8.0
-	camera.limit_left = int(BOUNDS.position.x)
-	camera.limit_top = int(BOUNDS.position.y)
-	camera.limit_right = int(BOUNDS.end.x)
-	camera.limit_bottom = int(BOUNDS.end.y)
 	add_child(camera)
-	camera.position = player.position
-	camera.reset_smoothing()
 
-	# 6) 몬스터 굴과 보스
-	for sp in WorldMap.SPAWN_POINTS:
-		var entry := {"def": sp, "alive": [], "respawn_at": []}
-		_spawns.append(entry)
-		for i in sp["count"]:
-			_spawn_monster(entry)
-	_spawn_queen()
-
-	# 7) 화면 UI
+	# 4) 화면 UI
 	_build_ui()
+
+	# 5) 마을에서 시작
+	load_map("village", "start")
 
 
 func _setup_keyboard() -> void:
@@ -181,6 +161,16 @@ func _build_ui() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_layer.add_child(ui)
 
+	# 맵 이동할 때 화면을 까맣게 덮는 막
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 20
+	add_child(fade_layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_fade)
+
 
 ## corner: (1,1) = 오른쪽 아래, (1,0) = 오른쪽 위
 func _make_button(parent: Control, text: String, radius: float, offset: Vector2, color: Color, corner: Vector2):
@@ -209,7 +199,7 @@ func _process(delta: float) -> void:
 		camera.offset = Vector2.ZERO
 
 	_update_nearby_npc()
-	_update_zone()
+	_check_exits()
 	_update_respawns()
 	buttons["potion"].set_label("회복\n%d" % state.items["potion"])
 
@@ -233,20 +223,108 @@ func _update_nearby_npc() -> void:
 	buttons["attack"].set_label("대화" if nearby_npc else "공격")
 
 
-func _update_zone() -> void:
-	var z: Dictionary = WorldMap.zone_at(player.position.x)
-	if z["id"] != _zone_id:
-		_zone_id = z["id"]
-		hud.show_message(z["name"])
-		if _zone_id == "village":
-			_save_dirty = true
-			# 여왕을 쓰러뜨렸으면, 마을에 돌아왔을 때 둥지에 다시 나타나요 (보스 파밍)
-			if queen == null:
-				_spawn_queen()
+func is_safe_zone(_pos: Vector2) -> bool:
+	return map_data.get("safe", false)
 
 
-func is_safe_zone(pos: Vector2) -> bool:
-	return WorldMap.zone_at(pos.x)["id"] == "village"
+# ───────── 맵 ─────────
+
+## 맵을 통째로 바꿔요. 이전 맵의 몬스터·건물·떨어진 아이템은 모두 치우고 새 맵을 만들어요.
+func load_map(id: String, entry: String) -> void:
+	map_id = id
+	map_data = Maps.MAPS[id]
+	bounds = Rect2(Vector2.ZERO, map_data["size"])
+
+	# 1) 이전 맵 치우기 (플레이어만 남기고)
+	for c in world.get_children():
+		if c != player:
+			c.queue_free()
+	for c in fx_layer.get_children():
+		c.queue_free()
+	if _map_view:
+		_map_view.queue_free()
+	npcs.clear()
+	_spawns.clear()
+	queen = null
+	nearby_npc = null
+	hud.boss = null
+
+	# 2) 바닥
+	_map_view = MapView.new()
+	_map_view.data = map_data
+	add_child(_map_view)
+	move_child(_map_view, 0)
+
+	# 3) 건물·지형물
+	for pd in map_data["props"]:
+		var prop := Prop.new()
+		prop.t = pd["t"]
+		prop.text = pd.get("text", "")
+		if pd.has("s"):
+			# 크기가 있는 건 바닥 면적의 '아래쪽 가운데'를 기준점으로 (앞뒤 정렬용)
+			prop.size = pd["s"]
+			prop.position = pd["p"] + Vector2(pd["s"].x / 2.0, pd["s"].y)
+		else:
+			prop.position = pd["p"]
+		world.add_child(prop)
+
+	# 4) 마을 사람
+	for n in map_data["npcs"]:
+		var npc := Npc.new()
+		npc.npc_id = n["id"]
+		npc.npc_name = n["name"]
+		npc.position = n["pos"]
+		world.add_child(npc)
+		npcs.append(npc)
+
+	# 5) 플레이어 위치, 카메라
+	player.arena = bounds
+	player.position = map_data["entries"][entry]
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(bounds.size.x)
+	camera.limit_bottom = int(bounds.size.y)
+	camera.position = player.position
+	camera.reset_smoothing()
+
+	# 6) 몬스터 굴과 보스
+	for sp in map_data["spawns"]:
+		var e := {"def": sp, "alive": [], "respawn_at": []}
+		_spawns.append(e)
+		for i in sp["count"]:
+			_spawn_monster(e)
+	if map_data.has("boss"):
+		_spawn_queen(map_data["boss"])
+
+	hud.show_message(map_data["name"])
+	_save_dirty = true
+
+
+func _check_exits() -> void:
+	if _transitioning or player.hp <= 0:
+		return
+	for ex in map_data["exits"]:
+		if ex["rect"].grow(4).has_point(player.position):
+			change_map(ex["to"], ex["entry"])
+			return
+
+
+## 화면을 어둡게 → 맵 바꾸기 → 다시 밝게
+func change_map(to: String, entry: String) -> void:
+	_transitioning = true
+	player.attack_held = false
+	joystick.reset()
+	for k in buttons:
+		buttons[k].reset()
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.22)
+	await tw.finished
+	load_map(to, entry)
+	player.make_invincible(0.8)
+	var tw2 := create_tween()
+	tw2.tween_property(_fade, "color:a", 0.0, 0.25)
+	await tw2.finished
+	_transitioning = false
 
 
 # ───────── 몬스터 ─────────
@@ -257,7 +335,7 @@ func _spawn_monster(entry: Dictionary) -> void:
 	m.kind = sp["kind"]
 	m.main = self
 	m.player = player
-	m.bounds = BOUNDS
+	m.bounds = bounds
 	m.position = sp["pos"] + Vector2(randf_range(-20, 20), randf_range(-12, 12))
 	m.home = sp["pos"]
 	m.spawn_point = entry
@@ -278,15 +356,15 @@ func _update_respawns() -> void:
 		_spawn_monster(entry)
 
 
-func _spawn_queen() -> void:
+func _spawn_queen(pos: Vector2) -> void:
 	queen = MONSTER_SCRIPTS["queen"].new()
 	queen.kind = "queen"
 	queen.main = self
 	queen.player = player
-	queen.bounds = BOUNDS
-	queen.nest_rect = NEST_RECT
-	queen.position = WorldMap.NEST_CENTER
-	queen.home = WorldMap.NEST_CENTER
+	queen.bounds = bounds
+	queen.nest_rect = bounds.grow(-30)
+	queen.position = pos
+	queen.home = pos
 	world.add_child(queen)
 
 
@@ -296,8 +374,8 @@ func spawn_minion(pos: Vector2) -> void:
 	m.kind = "mole"
 	m.main = self
 	m.player = player
-	m.bounds = BOUNDS
-	m.position = pos.clamp(NEST_RECT.position + Vector2(30, 30), NEST_RECT.end - Vector2(30, 30))
+	m.bounds = bounds
+	m.position = pos.clamp(bounds.position + Vector2(40, 40), bounds.end - Vector2(40, 40))
 	m.home = m.position
 	m.aggro = true
 	m.add_to_group("minions")
@@ -317,10 +395,8 @@ func _drop_loot(kind: String, pos: Vector2, extra_gears := 0, minion := false) -
 	var gears := randi_range(t["gears"][0], t["gears"][1]) + extra_gears
 	if minion:
 		gears = gears / 2
-	# 톱니는 몇 덩어리로 나눠서 뿌려요 (주울 때 기분 좋게)
-	var chunks := clampi(gears / 5, 1, 6)
-	for i in chunks:
-		_spawn_pickup(pos, "gears", gears / chunks + (gears % chunks if i == 0 else 0))
+	# 톱니는 한 무더기로
+	_spawn_pickup(pos, "gears", gears)
 	var sc: Array = t["scrap"]
 	if randf() < sc[0]:
 		_spawn_pickup(pos, "item", randi_range(sc[1], sc[2]), "scrap")
@@ -395,9 +471,8 @@ func on_queen_defeated(q) -> void:
 func on_player_died() -> void:
 	hud.show_message("쓰러졌다...", 2.0)
 	await get_tree().create_timer(2.0).timeout
-	player.respawn(WorldMap.PLAYER_START)
-	camera.position = player.position
-	camera.reset_smoothing()
+	player.respawn()
+	await change_map("village", "start")
 	hud.show_message("마을에서 다시 일어났다", 1.6)
 
 

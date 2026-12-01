@@ -4,6 +4,7 @@ extends Control
 
 const Data = preload("res://scripts/data.gd")
 const GameState = preload("res://scripts/game_state.gd")
+const EquipDoll = preload("res://scripts/equip_doll.gd")
 
 const GLYPHS := "◈▽ ◇△ ▲◈▽"   # 아이의 첫 고대어 (아직 해석 불가)
 
@@ -30,6 +31,8 @@ func is_open() -> bool:
 func open(which: String) -> void:
 	_current = which
 	_selected = null
+	_doll_slot = ""
+	_hint = ""
 	_reset_armed = false
 	visible = true
 	get_tree().paused = true
@@ -104,6 +107,10 @@ func _rebuild() -> void:
 
 # ───────── 가방 ─────────
 
+var _doll_slot := ""      # 장비창에서 고른 칸
+var _hint := ""
+
+
 func _build_bag(box: VBoxContainer) -> void:
 	var st = main.state
 	var cols := HBoxContainer.new()
@@ -111,45 +118,17 @@ func _build_bag(box: VBoxContainer) -> void:
 	cols.add_theme_constant_override("separation", 10)
 	box.add_child(cols)
 
-	# 왼쪽: 장착 중인 것
+	# 왼쪽: 사람 모양 장비창
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(250, 0)
-	left.add_theme_constant_override("separation", 3)
+	left.add_theme_constant_override("separation", 2)
 	cols.add_child(left)
-	left.add_child(_label("장착 중", Color("ffd27a")))
-	left.add_child(_label("%s +%d  (공격 ×%.2f)" % [Data.WEAPON_NAME, st.weapon_level, st.attack_mult()]))
-
-	var core_row := HBoxContainer.new()
-	core_row.add_child(_label("핵 칸 "))
-	for i in 2:
-		var cid: String = st.cores[i]
-		if cid == "":
-			var b := _button("비어있음", Callable(), Vector2(84, 24))
-			b.disabled = true
-			core_row.add_child(b)
-		else:
-			var b := _button(Data.ITEMS[cid]["name"] + " ×", func(): st.remove_core(i), Vector2(84, 24))
-			b.add_theme_color_override("font_color", Data.ITEMS[cid]["color"])
-			core_row.add_child(b)
-	left.add_child(core_row)
-	left.add_child(_label(_attr_desc(st.weapon_attr()), Color("c8b8a0")))
-
-	for slot in Data.EQUIP_SLOT_ORDER:
-		var eq = st.equipped[slot]
-		var slot_name: String = Data.EQUIP_SLOTS[slot]["name"]
-		if eq == null:
-			var b := _button("%s: (비어있음)" % slot_name, Callable(), Vector2(250, 24))
-			b.disabled = true
-			left.add_child(b)
-		else:
-			var b := _button("%s: %s  (%s)" % [slot_name, GameState.equip_name(eq), _stat_text(eq)],
-				func(): _select(eq, true), Vector2(250, 24))
-			b.add_theme_color_override("font_color", Data.GRADES[eq["grade"]]["color"])
-			if _selected == eq:
-				b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
-			left.add_child(b)
-
-	left.add_child(_label("체력 %d · 방어 %d · 이동 +%d%%" % [st.max_hp(), st.defense(), int(round((st.speed_mult() - 1.0) * 100))], Color("c8b8a0")))
+	var doll := EquipDoll.new()
+	doll.state = st
+	doll.selected = _doll_slot
+	doll.slot_pressed.connect(_on_doll_slot)
+	left.add_child(doll)
+	left.add_child(_label("체력 %d · 방어 %d · 공격 ×%.2f · 이동 +%d%%" % [st.max_hp(), st.defense(), st.attack_mult(), int(round((st.speed_mult() - 1.0) * 100))], Color("c8b8a0")))
+	left.add_child(_label(_attr_desc(st.weapon_attr()), Color("9a8a7a")))
 
 	# 오른쪽: 재료와 가방 속 장비
 	var right := VBoxContainer.new()
@@ -179,19 +158,31 @@ func _build_bag(box: VBoxContainer) -> void:
 	if st.bag.is_empty():
 		grid.add_child(_label("비어 있어요. 몬스터를 잡아 장비를 모아보세요!", Color("9a8a7a")))
 	for eq in st.bag:
-		var b := _button("%s\n%s" % [GameState.equip_name(eq), _stat_text(eq)], func(): _select(eq, false), Vector2(0, 34))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_color_override("font_color", Data.GRADES[eq["grade"]]["color"])
+		var cell := IconCell.new()
+		cell.kind = eq["slot"]
+		cell.col = Data.GRADES[eq["grade"]]["color"]
+		cell.title = GameState.equip_name(eq)
+		cell.sub = _stat_text(eq)
+		cell.custom_minimum_size = Vector2(0, 34)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.focus_mode = Control.FOCUS_NONE
+		cell.pressed.connect(func(): _select(eq, false))
 		if _selected == eq:
-			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
-		grid.add_child(b)
+			cell.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+		elif _doll_slot == eq["slot"]:
+			cell.add_theme_stylebox_override("normal", _box(Color("4a3a2e"), Color("a08a5a")))
+		grid.add_child(cell)
 
-	# 고른 장비 자세히 보기
+	# 고른 것 자세히 보기
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override("separation", 6)
 	right.add_child(detail)
 	if _selected == null:
-		detail.add_child(_label("장비를 누르면 끼우거나 팔 수 있어요", Color("9a8a7a")))
+		var msg := _hint if _hint != "" else "장비를 누르면 끼우거나 팔 수 있어요"
+		var hl := _label(msg, Color("9a8a7a"))
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail.add_child(hl)
 		return
 	var eq: Dictionary = _selected
 	var info := _label("%s · %s" % [GameState.equip_name(eq), _compare_text(eq)], Data.GRADES[eq["grade"]]["color"])
@@ -211,9 +202,37 @@ func _build_bag(box: VBoxContainer) -> void:
 			_selected = null, Vector2(76, 28)))
 
 
+## 장비창의 칸을 눌렀을 때
+func _on_doll_slot(slot: String) -> void:
+	var st = main.state
+	_doll_slot = slot
+	_selected = null
+	_hint = ""
+	match slot:
+		"weapon":
+			_hint = "%s +%d — 평생 쓰는 무기. 강화는 마을 할머니 작업대에서" % [Data.WEAPON_NAME, st.weapon_level]
+		"core0", "core1":
+			var i := int(slot.substr(4))
+			if st.cores[i] != "":
+				_hint = "%s을(를) 빼서 가방에 넣었어요" % Data.ITEMS[st.cores[i]]["name"]
+				st.remove_core(i)
+				return
+			_hint = "빈 핵 칸이에요. 위의 '끼우기' 버튼으로 핵 부품을 넣으세요"
+		_:
+			var eq = st.equipped[slot]
+			if eq != null:
+				_selected = eq
+				_selected_equipped = true
+			else:
+				_hint = "%s 칸이 비어 있어요. 가방에서 %s을(를) 골라 장착하세요" % [Data.EQUIP_SLOTS[slot]["name"], Data.EQUIP_SLOTS[slot]["name"]]
+	_rebuild()
+
+
 func _select(eq: Dictionary, equipped: bool) -> void:
 	_selected = eq
 	_selected_equipped = equipped
+	_doll_slot = eq["slot"]
+	_hint = ""
 	_rebuild()
 
 
@@ -438,3 +457,18 @@ func _make_theme() -> Theme:
 	t.set_color("font_disabled_color", "Button", Color("6a5e52"))
 	t.set_color("font_color", "Label", Color("f0e6d8"))
 	return t
+
+
+## 가방 칸: 아이콘 + 이름 + 능력치를 그려요
+class IconCell extends Button:
+	const Icon = preload("res://scripts/item_icon.gd")
+	var kind := ""
+	var col := Color.WHITE
+	var title := ""
+	var sub := ""
+
+	func _draw() -> void:
+		var font := get_theme_default_font()
+		Icon.draw(self, kind, Vector2(15, size.y / 2), 1.0, col)
+		draw_string(font, Vector2(30, size.y / 2 - 3), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 11, col)
+		draw_string(font, Vector2(30, size.y / 2 + 11), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 11, Color("c8b8a0"))

@@ -46,7 +46,7 @@ func _ready() -> void:
 	_setup()
 	hp = max_hp
 	collision_layer = 2
-	collision_mask = 2
+	collision_mask = 2 | 4   # 몬스터끼리 + 지형물에 부딪혀요
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = body_radius()
