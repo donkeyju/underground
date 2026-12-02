@@ -8,10 +8,13 @@ extends Control
 ##   who가 없으면 '지문'(이름 없는 설명), glyph = true면 고대어처럼 크게·청록색으로
 
 signal _advance
+signal _chosen(index: int)
 
 const TYPE_SPEED := 30.0    # 1초에 나오는 글자 수
 
 var auto_advance := false   # 자동 테스트용: 누르지 않아도 넘어가요
+var auto_choice := 0        # 자동 테스트용: 고르기에서 고를 번호
+var _choosing := false
 var _band: Panel
 var _name: Label
 var _text: RichTextLabel
@@ -100,6 +103,56 @@ func show_lines(lines: Array) -> void:
 	visible = false
 
 
+## 고르기: 한 줄을 보여주고 버튼 중 하나를 누를 때까지 기다려요. 고른 번호를 돌려줘요
+func show_choice(line, options: Array) -> int:
+	visible = true
+	var who := ""
+	var text := str(line)
+	if line is Dictionary:
+		who = line.get("who", "")
+		text = line.get("text", "")
+	_name.text = who
+	_name.visible = who != ""
+	_text.text = text if who != "" else "[color=#d8ccb8]%s[/color]" % text
+	_text.visible_ratio = 1.0
+	_typing = false
+	_choosing = true
+	var row := HBoxContainer.new()
+	row.anchor_left = 0.0
+	row.anchor_right = 1.0
+	row.anchor_top = 1.0
+	row.anchor_bottom = 1.0
+	row.offset_left = 24
+	row.offset_right = -24
+	row.offset_top = -46
+	row.offset_bottom = -10
+	row.add_theme_constant_override("separation", 10)
+	_band.add_child(row)
+	for i in options.size():
+		var b := Button.new()
+		b.text = options[i]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 13)
+		for st_name in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("3a3028") if st_name != "pressed" else Color("5a4a36")
+			sb.border_color = Color("c8a868")
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(4)
+			b.add_theme_stylebox_override(st_name, sb)
+		var idx := i
+		b.pressed.connect(func(): _chosen.emit(idx))
+		row.add_child(b)
+	if auto_advance:
+		get_tree().create_timer(0.4).timeout.connect(func(): _chosen.emit(auto_choice))
+	var picked: int = await _chosen
+	row.queue_free()
+	_choosing = false
+	visible = false
+	return picked
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -110,13 +163,13 @@ func _process(delta: float) -> void:
 		if _text.visible_ratio >= 1.0:
 			_typing = false
 			_t = 0.0
-	_arrow.visible = not _typing and fmod(_t, 0.8) < 0.5
+	_arrow.visible = not _typing and not _choosing and fmod(_t, 0.8) < 0.5
 	if auto_advance and not _typing and _t > 0.25:
 		_advance.emit()
 
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _choosing:
 		return
 	var tap := false
 	if event is InputEventScreenTouch and event.pressed:

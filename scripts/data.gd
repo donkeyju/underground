@@ -23,13 +23,14 @@ const ITEMS := {
 	"potion": {"name": "버섯 통조림", "desc": "체력을 40 회복해요", "color": Color("d0606a")},
 	# 등불 부품
 	"memory": {"name": "기억 조각", "desc": "기억을 먹은 몬스터에게서 나온 청록 가루", "color": Color("6ff0dc")},
-	"glass": {"name": "흐린 유리 갓", "desc": "녹슨 경비봇의 눈 덮개. 등불 갓으로 쓸 수 있다", "color": Color("b8d8e0")},
-	"wick": {"name": "오래된 심지", "desc": "누군가 오래 지켜온 등불 심지", "color": Color("f0d8a0")},
+	"glass": {"name": "돋보기 유리", "desc": "연의 책상에 남아 있던 것. 등불 갓으로 쓸 수 있다", "color": Color("b8d8e0")},
+	"ring": {"name": "청동 고리", "desc": "모리 영감이 건넨 오래된 등불 고리", "color": Color("c89a50")},
+	"memory_jar": {"name": "병에 든 기억 결정", "desc": "누군가의 기억이 담긴 결정. 병 속에서 희미하게 빛난다", "color": Color("8af0f0")},
+	"wick": {"name": "오래된 심지", "desc": "할머니가 매일 갈아 두던 등불의 심지", "color": Color("f0d8a0")},
 	"queen_shard": {"name": "여왕의 결정 파편", "desc": "거대한 기억 결정에서 떨어진 조각", "color": Color("40e8ff")},
 	"cart_part": {"name": "광차 부품", "desc": "경비봇에서 떼어 낸 바퀴와 축", "color": Color("c0a070")},
 }
-const LANTERN_PARTS := ["memory", "glass", "wick", "queen_shard"]
-const WICK_PRICE := 300   # 여왕 이후 고물상에서 파는 오래된 심지 가격
+const LANTERN_PARTS := ["memory", "glass", "wick", "ring", "queen_shard"]
 const POTION_HEAL := 40
 const POTION_PRICE := 25
 
@@ -98,6 +99,9 @@ const MONSTERS := {
 	"queen": {"name": "고철 두더지 여왕", "type": "기계형", "hp": 1100, "damage": 18, "weak": "elec", "resist": ""},
 	"ratking": {"name": "늙은 쥐왕", "type": "생물형", "hp": 260, "damage": 11, "weak": "fire", "resist": "elec"},
 	"knight": {"name": "망각의 기사", "type": "유물형", "hp": 110, "damage": 12, "weak": "", "resist": ""},
+	"crow": {"name": "이름 쪼는 까마귀", "type": "생물형", "hp": 38, "damage": 8, "weak": "fire", "resist": ""},
+	"namebird": {"name": "이름 먹는 새", "type": "생물형", "hp": 760, "damage": 16, "weak": "fire", "resist": "elec"},
+	"swallower": {"name": "이름을 삼키는 것", "type": "유물형", "hp": 2400, "damage": 18, "weak": "", "resist": ""},
 }
 
 ## 드롭 표: 몬스터별로 무엇을 얼마나 떨어뜨리는지
@@ -106,7 +110,10 @@ const MONSTERS := {
 const DROPS := {
 	"mole": {"gears": [3, 6], "scrap": [0.7, 1, 2], "potion": 0.06, "equip": 0.12, "core": 0.04, "memory": [0.45, 1, 1]},
 	"rat": {"gears": [8, 14], "scrap": [0.3, 1, 1], "potion": 0.10, "equip": 0.10, "core": 0.04, "memory": [0.45, 1, 2]},
-	"bot": {"gears": [6, 10], "scrap": [1.0, 2, 4], "potion": 0.08, "equip": 0.20, "core": 0.12, "memory": [0.25, 1, 1], "glass": 0.18},
+	"bot": {"gears": [6, 10], "scrap": [1.0, 2, 4], "potion": 0.08, "equip": 0.20, "core": 0.12, "memory": [0.25, 1, 1]},
+	"crow": {"gears": [4, 8], "scrap": [0.1, 1, 1], "potion": 0.06, "equip": 0.08, "core": 0.04, "memory": [0.6, 1, 2]},
+	"namebird": {"gears": [120, 120], "scrap": [1.0, 10, 10], "potion": 1.0, "equip": 1.0, "core": 1.0, "memory": [1.0, 10, 10]},
+	"swallower": {"gears": [300, 300], "scrap": [1.0, 30, 30], "potion": 1.0, "equip": 1.0, "core": 1.0, "memory": [1.0, 20, 20]},
 	"knight": {"gears": [8, 14], "scrap": [0.5, 1, 2], "potion": 0.2, "equip": 0.3, "core": 0.15, "memory": [0.6, 1, 2]},
 	"ratking": {"gears": [60, 90], "scrap": [1.0, 3, 5], "potion": 0.5, "equip": 1.0, "core": 0.5, "memory": [1.0, 4, 7]},
 	"queen": {"gears": [150, 150], "scrap": [1.0, 20, 20], "potion": 1.0, "equip": 1.0, "core": 0.0, "memory": [1.0, 8, 8], "shard": 1.0},
@@ -118,6 +125,9 @@ const GRADE_CHANCE := {
 	"bot": [0.55, 0.35, 0.10],
 	"ratking": [0.2, 0.5, 0.3],
 	"knight": [0.4, 0.45, 0.15],
+	"crow": [0.6, 0.35, 0.05],
+	"namebird": [0.0, 0.4, 0.6],
+	"swallower": [0.0, 0.0, 1.0],
 	"queen": [0.0, 0.3, 0.7],
 }
 
@@ -136,7 +146,7 @@ const LANTERN_LEVELS := [
 const LANTERN_MAX_LEVEL := 3   # 1층에서는 3단계까지
 ## 다음 단계로 올리는 데 필요한 것: 현재 단계 → {부품: 개수, "gears": 톱니}
 const LANTERN_COST := {
-	1: {"memory": 15, "glass": 2, "wick": 1, "gears": 60},
+	1: {"memory": 15, "glass": 1, "wick": 1, "ring": 1, "gears": 60},   # 북·남·서 세 장의 보상
 	2: {"memory": 30, "queen_shard": 1, "gears": 150},
 }
 const LANTERN_WALK := 0.8       # 등불을 들고 걸을 때 속도 배율

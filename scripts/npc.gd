@@ -52,6 +52,12 @@ func _draw() -> void:
 			draw_circle(Vector2(-5, -22 + bob), 2.2, Color("2a2020"))
 			draw_rect(Rect2(4, -14 + bob, 6, 8), Color("e8dcc0"))
 			draw_rect(Rect2(1, -21 + bob, 3, 1), Color("1a1a1a"))
+		"woman":   # 빈 요람 앞의 여자: 회색 숄
+			draw_rect(Rect2(-5, -15 + bob, 10, 15), Color("5a4e5a"))
+			draw_colored_polygon(PackedVector2Array([Vector2(-6, -15 + bob), Vector2(6, -15 + bob), Vector2(5, -8 + bob), Vector2(-5, -8 + bob)]), Color("7a7480"))
+			draw_circle(Vector2(0, -20 + bob), 4.6, Color("dcb898"))
+			draw_circle(Vector2(-1, -23 + bob), 4.4, Color("4a3428"))
+			draw_rect(Rect2(1, -20 + bob, 2, 1), Color("1a1a1a"))
 		"herbalist":   # 약초꾼: 초록 숄
 			draw_rect(Rect2(-5, -15 + bob, 10, 15), Color("6a5a44"))
 			draw_colored_polygon(PackedVector2Array([Vector2(-6, -15 + bob), Vector2(6, -15 + bob), Vector2(4, -9 + bob), Vector2(-4, -9 + bob)]), Color("4a6a3a"))

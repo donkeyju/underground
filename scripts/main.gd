@@ -30,6 +30,9 @@ const MONSTER_SCRIPTS := {
 	"queen": preload("res://scripts/queen.gd"),
 	"ratking": preload("res://scripts/ratking.gd"),
 	"knight": preload("res://scripts/knight.gd"),
+	"crow": preload("res://scripts/crow.gd"),
+	"namebird": preload("res://scripts/namebird.gd"),
+	"swallower": preload("res://scripts/swallower.gd"),
 }
 
 
@@ -445,8 +448,11 @@ func load_map(id: String, entry: String) -> void:
 		state.set_flag("den_treasure")
 		for i in 4:
 			_spawn_pickup(map_data["treasure"] + Vector2(randf_range(-20, 20), randf_range(-6, 10)), "gears", 30)
-	if map_data.has("wick") and not state.flag("house_wick"):
-		_spawn_pickup(map_data["wick"], "item", 1, "wick", {}, true)
+	# 한 번만 놓여 있는 물건 (주우면 표시가 켜져서 다시 안 나와요)
+	for it in map_data.get("still_items", []):
+		if not state.flag(it["flag"]):
+			var pk = _spawn_pickup(it["pos"], "item", it.get("amount", 1), it["item"], {}, true)
+			pk.flag = it["flag"]
 
 	# 4) 마을 사람
 	for n in map_data["npcs"]:
@@ -468,8 +474,13 @@ func load_map(id: String, entry: String) -> void:
 		_spawns.append(e)
 		for i in sp["count"]:
 			_spawn_monster(e)
-	if map_data.has("boss") and not (state.queen_defeated and not state.flag("crystal_done")):
-		_spawn_queen(map_data["boss"])
+	if map_data.has("boss"):
+		var bk: String = map_data.get("boss_kind", "queen")
+		if bk == "queen":
+			if not (state.queen_defeated and not state.flag("crystal_done")):
+				_spawn_queen(map_data["boss"])
+		elif not state.flag(map_data.get("boss_flag", "")):
+			_spawn_boss(bk, map_data["boss"], map_data["boss_arena"])
 
 	# 7) 밤이었다면 낮으로 (이야기 장면이 다시 밤으로 만들 수 있어요)
 	_night_saved = -1.0
@@ -557,10 +568,23 @@ func _spawn_queen(pos: Vector2) -> void:
 	world.add_child(queen)
 
 
-## 여왕이 부르는 새끼 두더지
-func spawn_minion(pos: Vector2) -> void:
-	var m = MONSTER_SCRIPTS["mole"].new()
-	m.kind = "mole"
+## 두더지 여왕·이름 먹는 새가 아닌 보스 (아레나 안에서만 싸워요)
+func _spawn_boss(kind: String, pos: Vector2, arena: Rect2) -> void:
+	var b = MONSTER_SCRIPTS[kind].new()
+	b.kind = kind
+	b.main = self
+	b.player = player
+	b.bounds = bounds
+	b.arena_rect = arena
+	b.position = pos
+	b.home = pos
+	world.add_child(b)
+
+
+## 보스가 부르는 졸개 (기본은 새끼 두더지)
+func spawn_minion(pos: Vector2, kind := "mole") -> void:
+	var m = MONSTER_SCRIPTS[kind].new()
+	m.kind = kind
 	m.main = self
 	m.player = player
 	m.bounds = bounds
@@ -621,7 +645,7 @@ func _drop_loot(kind: String, pos: Vector2, extra_gears := 0, minion := false) -
 		_spawn_pickup(pos, "item", 1, "queen_shard")
 
 
-func _spawn_pickup(pos: Vector2, kind: String, amount: int, item_id := "", equip := {}, still := false) -> void:
+func _spawn_pickup(pos: Vector2, kind: String, amount: int, item_id := "", equip := {}, still := false):
 	var p := Pickup.new()
 	p.still = still
 	p.main = self
@@ -632,18 +656,19 @@ func _spawn_pickup(pos: Vector2, kind: String, amount: int, item_id := "", equip
 	p.equip = equip
 	p.position = pos
 	world.add_child(p)
+	return p
 
 
 ## 아이템을 주웠을 때 (pickup.gd가 불러요)
 func collect(p) -> void:
+	if p.flag != "":
+		state.set_flag(p.flag)
 	match p.kind:
 		"gears":
 			state.add_gears(p.amount)
 			spawn_text(player.position + Vector2(0, -30), "+%d 톱니" % p.amount, Color("e0c050"))
 		"item":
 			state.add_item(p.item_id, p.amount)
-			if p.item_id == "wick" and map_id == "sunken_house":
-				state.set_flag("house_wick")
 			var info: Dictionary = Data.ITEMS[p.item_id]
 			var txt: String = "+%s" % info["name"] if p.amount == 1 else "+%s %d" % [info["name"], p.amount]
 			spawn_text(player.position + Vector2(0, -40), txt, info["color"])
@@ -685,11 +710,22 @@ func end_cinematic() -> void:
 func on_boss_start(q) -> void:
 	cinematic_zoom(1.3, 1.6, q.position + Vector2(0, -20))
 	hud.boss = q
-	hud.show_message("고철 두더지 여왕이 깨어났다!", 2.0)
+	hud.show_message(q.wake_text, 2.0)
 
 
 func on_boss_reset() -> void:
 	hud.boss = null
+
+
+## 이름 먹는 새·이름을 삼키는 것을 쓰러뜨렸을 때
+func on_boss_defeated(b, kind: String) -> void:
+	hud.boss = null
+	var pos: Vector2 = b.position
+	_drop_loot(kind, pos)
+	if map_data.has("boss_flag"):
+		state.set_flag(map_data["boss_flag"])
+	state.save()
+	story.on_boss_defeated(kind, pos)
 
 
 func on_queen_defeated(q) -> void:

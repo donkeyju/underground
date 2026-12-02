@@ -6,6 +6,7 @@ var player
 var damage := 10
 var velocity := Vector2.ZERO
 var life := 1.8
+var look := "scrap"     # "scrap"(고철) / "feather"(깃털) / "dark"(검은 덩어리)
 var _t := 0.0
 
 
@@ -30,7 +31,15 @@ func _draw() -> void:
 		var a := TAU * i / 10.0
 		pts.append(Vector2(cos(a) * 4, 10 + sin(a) * 2))
 	draw_colored_polygon(pts, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2.ZERO, _t * 12.0, Vector2.ONE)
-	draw_colored_polygon(PackedVector2Array([Vector2(-5, -3), Vector2(1, -5), Vector2(5, -1), Vector2(2, 4), Vector2(-4, 3)]), Color("8a8f98"))
-	draw_line(Vector2(-3, -1), Vector2(3, 1), Color("5a5e66"), 1.0)
+	if look == "feather":
+		draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([Vector2(-6, 0), Vector2(0, -2), Vector2(6, 0), Vector2(0, 2)]), Color("1e1e28"))
+		draw_line(Vector2(-6, 0), Vector2(6, 0), Color("4a4a58"), 1.0)
+	elif look == "dark":
+		draw_circle(Vector2.ZERO, 4.5, Color(0.1, 0.06, 0.15))
+		draw_circle(Vector2(1, -1), 1.2, Color(0.45, 1.0, 0.9, 0.8))
+	else:
+		draw_set_transform(Vector2.ZERO, _t * 12.0, Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([Vector2(-5, -3), Vector2(1, -5), Vector2(5, -1), Vector2(2, 4), Vector2(-4, 3)]), Color("8a8f98"))
+		draw_line(Vector2(-3, -1), Vector2(3, 1), Color("5a5e66"), 1.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

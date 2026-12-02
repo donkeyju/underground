@@ -135,7 +135,7 @@ func _build_bag(box: VBoxContainer) -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
-	for tb in [["equip", "장비"], ["items", "가방 속 (%d/%d)" % [st.bag.size(), GameState.BAG_SIZE]]]:
+	for tb in [["equip", "장비"], ["items", "가방 속 (%d/%d)" % [st.bag.size(), GameState.BAG_SIZE]], ["memory", "기억"]]:
 		var key: String = tb[0]
 		var b := _button(tb[1], func():
 			_bag_tab = key
@@ -145,6 +145,27 @@ func _build_bag(box: VBoxContainer) -> void:
 			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
 		tabs.add_child(b)
 
+	if _bag_tab == "memory":
+		# 기억 수첩: 기억한 것들 (이야기 진행의 열쇠도 여기)
+		var mems: Array = main.story.memories()
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		box.add_child(scroll)
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 6)
+		scroll.add_child(list)
+		if mems.is_empty():
+			list.add_child(_label("아직 기억한 것이 없다.", Color("9a8a7a")))
+		for mm in mems:
+			var t := _label("◆ " + mm[0], Color("6ff0dc"))
+			list.add_child(t)
+			var d := _label(mm[1], Color("d8ccb8"))
+			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			d.custom_minimum_size = Vector2(260, 0)
+			list.add_child(d)
+		return
 	if _bag_tab == "equip":
 		var doll := EquipDoll.new()
 		doll.state = st
@@ -156,7 +177,7 @@ func _build_bag(box: VBoxContainer) -> void:
 		box.add_child(_label(_attr_desc(st.weapon_attr()), Color("9a8a7a")))
 	else:
 		box.add_child(_label("톱니 %d · 고철 %d · 통조림 %d" % [st.gears, st.items["scrap"], st.items["potion"]], Color("e0c050")))
-		var lp := _label("등불 %d단계 · 기억 조각 %d · 유리 갓 %d · 심지 %d · 결정 파편 %d" % [st.lantern_level, st.items["memory"], st.items["glass"], st.items["wick"], st.items["queen_shard"]], Color("6ff0dc"))
+		var lp := _label("등불 %d단계 · 기억 조각 %d · 돋보기 유리 %d · 심지 %d · 청동 고리 %d · 결정 파편 %d" % [st.lantern_level, st.items["memory"], st.items["glass"], st.items["wick"], st.items["ring"], st.items["queen_shard"]], Color("6ff0dc"))
 		lp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(lp)
 		if st.items.get("cart_part", 0) > 0 and not st.flag("cart_fixed"):
@@ -437,13 +458,6 @@ func _build_shop(box: VBoxContainer) -> void:
 	var b := _button("버섯 통조림 사기  (%d 톱니, 체력 +%d)" % [Data.POTION_PRICE, Data.POTION_HEAL], func(): st.buy_potion(), Vector2(0, 32))
 	b.disabled = st.gears < Data.POTION_PRICE
 	box.add_child(b)
-
-	# 여왕 이후: 어디선가 들어온 오래된 심지 (가라앉은 집을 못 찾은 사람을 위한 길)
-	if st.queen_defeated and st.lantern_level < 2 and st.items["wick"] <= 0:
-		var wb := _button("오래된 심지 사기  (%d 톱니)" % Data.WICK_PRICE, func(): st.buy_wick(), Vector2(0, 32))
-		wb.disabled = st.gears < Data.WICK_PRICE
-		wb.add_theme_color_override("font_color", Color("f0d8a0"))
-		box.add_child(wb)
 
 	var normals: Array = st.bag.filter(func(e): return e["grade"] == 0 and e["level"] == 0)
 	var total := 0

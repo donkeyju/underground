@@ -11,7 +11,8 @@ var kind := "gears"         # "gears"(톱니) / "item"(재료·소모품) / "equ
 var amount := 1
 var item_id := ""
 var equip: Dictionary = {}
-var still := false          # true면 튀지 않고 그 자리에 놓여 있어요 (원래 거기 있던 물건)
+var still := false
+var flag := ""              # 주우면 켜지는 진행 표시 (한 번만 있는 물건)          # true면 튀지 않고 그 자리에 놓여 있어요 (원래 거기 있던 물건)
 
 const PICKUP_RANGE := 13.0   # 이 거리 안으로 밟고 지나가면 주워요
 const LIFETIME := 120.0
@@ -32,7 +33,7 @@ func _ready() -> void:
 	if kind == "equip":
 		label_text = GameState.equip_name(equip)
 		col = Data.GRADES[equip["grade"]]["color"]
-	elif kind == "item" and (item_id.begins_with("core") or item_id in ["glass", "wick", "queen_shard", "cart_part"]):
+	elif kind == "item" and (item_id.begins_with("core") or item_id in ["glass", "wick", "queen_shard", "cart_part", "ring", "memory_jar"]):
 		label_text = Data.ITEMS[item_id]["name"]
 		col = Data.ITEMS[item_id]["color"]
 	if label_text != "":

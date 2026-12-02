@@ -10,7 +10,7 @@ const BAG_SIZE := 24   # 장비를 담을 수 있는 칸 수
 signal changed   # 가진 것이 바뀌면 화면(UI)에 알려주는 신호
 
 var gears := 0                           # 톱니 (돈)
-var items := {"scrap": 0, "core_fire": 0, "core_elec": 0, "potion": 3, "memory": 0, "glass": 0, "wick": 0, "queen_shard": 0, "cart_part": 0}
+var items := {"scrap": 0, "core_fire": 0, "core_elec": 0, "potion": 3, "memory": 0, "glass": 0, "wick": 0, "queen_shard": 0, "cart_part": 0, "ring": 0, "memory_jar": 0}
 var bag: Array = []                      # 가방 속 장비 목록
 var equipped := {"helmet": null, "suit": null, "gloves": null, "boots": null}
 var weapon_level := 0
@@ -276,15 +276,6 @@ func upgrade_lantern() -> bool:
 		else:
 			items[k] -= cost[k]
 	lantern_level += 1
-	changed.emit()
-	return true
-
-
-func buy_wick() -> bool:
-	if gears < Data.WICK_PRICE:
-		return false
-	gears -= Data.WICK_PRICE
-	items["wick"] += 1
 	changed.emit()
 	return true
 

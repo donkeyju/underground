@@ -88,8 +88,10 @@ func _process(delta: float) -> void:
 	_info.text = "톱니 %d\n도끼 +%d%s" % [st.gears, st.weapon_level, attr_text]
 
 	if boss != null and is_instance_valid(boss) and not boss.dead:
-		var weak_name: String = Data.ATTR_INFO[boss.weak]["name"]
-		_boss_label.text = "고철 두더지 여왕  (약점: %s)" % weak_name
+		var title: String = boss.boss_title
+		if boss.weak != "":
+			title += "  (약점: %s)" % Data.ATTR_INFO[boss.weak]["name"]
+		_boss_label.text = title
 		_boss_label.visible = true
 	else:
 		_boss_label.visible = false

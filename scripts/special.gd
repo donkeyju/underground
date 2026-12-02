@@ -60,6 +60,27 @@ func _ready() -> void:
 			_anim = true
 		"crystal", "silhouette":
 			_anim = true
+		"towngate":
+			_add_rect_collision(Rect2(-40, -10, 14, 10))
+			_add_rect_collision(Rect2(26, -10, 14, 10))
+		"castlegate":
+			_add_rect_collision(Rect2(-450, -60, 900, 60))
+		"cradle", "rubbing", "drain", "ledger", "wellwall", "deepgate":
+			z_index = -1
+			_anim = t in ["drain", "deepgate", "ledger", "cradle", "wellwall"]
+		"shelf":
+			z_index = -1
+		"desk":
+			_add_rect_collision(Rect2(-30, -14, 60, 14))
+		"warehouse":
+			_add_rect_collision(Rect2(-size.x / 2, -size.y, size.x, size.y))
+			_anim = true
+		"grave":
+			_add_rect_collision(Rect2(-7, -6, 14, 6))
+			_anim = true
+		"keepergrave":
+			_add_rect_collision(Rect2(-9, -6, 18, 6))
+			_anim = true
 		"deephole":
 			z_index = -1
 			_add_rect_collision(Rect2(-30, -40, 50, 80))
@@ -111,6 +132,19 @@ func _draw() -> void:
 		"deephole": _deephole()
 		"letter": _letter()
 		"silhouette": _silhouette()
+		"towngate": _towngate()
+		"cradle": _cradle()
+		"rubbing": _rubbing()
+		"castlegate": _castlegate()
+		"drain": _drain()
+		"shelf": _shelf()
+		"desk": _desk()
+		"ledger": _ledger()
+		"warehouse": _warehouse()
+		"grave": _grave()
+		"keepergrave": _keepergrave()
+		"wellwall": _wellwall()
+		"deepgate": _deepgate()
 
 
 func _workshop() -> void:
@@ -318,7 +352,7 @@ func _wellglow() -> void:
 
 
 func _wellseal() -> void:
-	if not main.state.flag("proclamation"):
+	if not main.state.flag("proclamation") or main.state.flag("well_open"):
 		return
 	var rope := Color("c8a868")
 	for p in [Vector2(-28, 4), Vector2(28, 4), Vector2(-28, -26), Vector2(28, -26)]:
@@ -471,6 +505,167 @@ func _silhouette() -> void:
 	draw_circle(Vector2(0, -22), 2.6, Color(0.92, 0.9, 0.86, a))    # 흰 가면
 	draw_rect(Rect2(-1.6, -23, 1, 1), Color(0, 0, 0, a))
 	draw_rect(Rect2(0.6, -23, 1, 1), Color(0, 0, 0, a))
+
+
+# ───────── 1층 확장 소품 ─────────
+
+func _towngate() -> void:
+	# 마을 북쪽 문: 돌기둥 둘 + 위 가로대 (에필로그의 그림자가 여기 위에 섬)
+	var stone := Color("6a645a")
+	draw_rect(Rect2(-40, -44, 14, 44), stone)
+	draw_rect(Rect2(26, -44, 14, 44), stone)
+	draw_rect(Rect2(-44, -50, 88, 8), stone.darkened(0.15))
+	for y in [-34, -22, -10]:
+		draw_line(Vector2(-40, y), Vector2(-26, y), stone.darkened(0.25), 1.0)
+		draw_line(Vector2(26, y), Vector2(40, y), stone.darkened(0.25), 1.0)
+
+
+func _cradle() -> void:
+	if not main.state.flag("prologue_done"):
+		return
+	_oval(Vector2(0, 0), 12, 4, Color(0, 0, 0, 0.25))
+	var rock := sin(_t * 1.2) * 0.08 if not main.state.flag("jar_returned") else 0.0
+	draw_set_transform(Vector2(0, -6), rock, Vector2.ONE)
+	draw_arc(Vector2(0, 0), 9, 0.15, PI - 0.15, 10, Color("7a5a3a"), 3.0)
+	draw_line(Vector2(-10, 1), Vector2(10, 1), Color("6a4a2e"), 2.0)
+	draw_rect(Rect2(-6, -2, 12, 3), Color("d8ccb4"))   # 빈 이불
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _rubbing() -> void:
+	# 연이 사라진 뒤 우물가에 남은 탁본 종이
+	if not main.state.flag("yeon_gone"):
+		return
+	draw_colored_polygon(PackedVector2Array([Vector2(-7, -3), Vector2(6, -5), Vector2(8, 2), Vector2(-5, 4)]), Color("e0d8c4"))
+	draw_line(Vector2(-4, -1), Vector2(-1, -2), Color("4a4440"), 1.0)
+	draw_line(Vector2(2, -2), Vector2(5, -3), Color("4a4440"), 1.0)
+
+
+func _castlegate() -> void:
+	var stone := Color("5a564e")
+	draw_rect(Rect2(-450, -60, 900, 60), stone)
+	for i in 45:
+		draw_rect(Rect2(-450 + i * 20, -70, 12, 10), stone)
+	for i in 6:
+		draw_line(Vector2(-450, -52 + i * 9), Vector2(450, -52 + i * 9), stone.darkened(0.15), 1.0)
+	# 굳게 닫힌 성문 + 왕실 봉인
+	draw_rect(Rect2(-36, -56, 72, 56), Color("3a2a1e"))
+	draw_line(Vector2(0, -56), Vector2(0, 0), Color("2a1a10"), 2.0)
+	for y in [-44, -24]:
+		draw_line(Vector2(-36, y), Vector2(36, y), Color("6a6a70"), 2.0)
+	draw_circle(Vector2(0, -30), 4.0, Color("a03030"))
+
+
+func _drain() -> void:
+	# 성벽 아래 배수로: 헤드램프로는 그냥 돌벽 + 물 자국, 등불로 비추면 쇠창살 틈이 보여요
+	draw_rect(Rect2(-16, -8, 32, 8), Color("4a4640"))
+	draw_line(Vector2(-10, 0), Vector2(-14, 10), Color(0.3, 0.35, 0.35, 0.5), 2.0)
+	var a: float = main.reveal_amount(hidden_flag)
+	if a <= 0.01:
+		return
+	draw_rect(Rect2(-11, -8, 22, 10), Color(0.04, 0.04, 0.04, a))
+	for i in 4:
+		draw_line(Vector2(-8 + i * 5, -8), Vector2(-8 + i * 5, 2), Color(0.4, 0.4, 0.42, a), 1.0)
+	draw_line(Vector2(-3, -8), Vector2(2, 2), Color(0.1, 0.1, 0.1, a), 2.0)   # 휜 창살 = 지나갈 틈
+	draw_rect(Rect2(-11, -8, 22, 10), Color(TEAL, 0.6 * a), false, 1.0)
+
+
+func _shelf() -> void:
+	draw_rect(Rect2(-24, -70, 48, 70), Color("4a3626"))
+	for i in 4:
+		var y := -62.0 + i * 16
+		draw_rect(Rect2(-22, y, 44, 2), Color("2a1e16"))
+		for k in 7:
+			var col: Color = [Color("6a4a3a"), Color("4a5a6a"), Color("7a6a4a"), Color("5a3a3a")][(k + i) % 4]
+			draw_rect(Rect2(-20 + k * 6, y - 10, 5, 10), col)
+
+
+func _desk() -> void:
+	_oval(Vector2(0, 0), 32, 7, Color(0, 0, 0, 0.3))
+	draw_rect(Rect2(-28, -10, 3, 10), Color("4a3422"))
+	draw_rect(Rect2(25, -10, 3, 10), Color("4a3422"))
+	draw_rect(Rect2(-30, -20, 60, 12), Color("6a4a30"))
+	# 흩어진 종이 + 촛대 (불은 꺼짐)
+	draw_rect(Rect2(-24, -24, 10, 5), Color("e0d8c4"))
+	draw_rect(Rect2(-12, -23, 8, 4), Color("d8d0bc"))
+	draw_rect(Rect2(18, -28, 3, 8), Color("e8e0cc"))
+
+
+func _ledger() -> void:
+	# 바닥에 펼쳐진 명부
+	draw_rect(Rect2(-12, -6, 24, 10), Color("e0d6c0"))
+	draw_line(Vector2(0, -6), Vector2(0, 4), Color("8a7a60"), 1.0)
+	for i in 3:
+		draw_line(Vector2(-10, -3 + i * 3), Vector2(-3, -3 + i * 3), Color("4a4440"), 1.0)
+		draw_line(Vector2(3, -3 + i * 3), Vector2(10, -3 + i * 3), Color("c8bca8"), 1.0)   # 비어 있는 칸
+	if not main.state.flag("archive_done"):
+		draw_circle(Vector2(0, -1), 14.0, Color(TEAL, 0.06 + 0.04 * sin(_t * 2.0)))
+
+
+func _warehouse() -> void:
+	# 모리 영감의 창고: 판자벽 + 선반의 병들
+	var w := size.x
+	var d := size.y
+	_oval(Vector2(0, 0), w / 2 + 6, 8, Color(0, 0, 0, 0.3))
+	draw_rect(Rect2(-w / 2, -d, w, d), Color("5a4634"))
+	for i in int(w / 12):
+		draw_line(Vector2(-w / 2 + i * 12, -d), Vector2(-w / 2 + i * 12, 0), Color("4a3828"), 1.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(-w / 2 - 8, -d), Vector2(w / 2 + 8, -d), Vector2(w / 2 - 10, -d - 24), Vector2(-w / 2 + 10, -d - 24)]), Color("6a5a4a"))
+	draw_rect(Rect2(-14, -24, 28, 24), Color("1e1610"))   # 열린 문
+	for i in 5:   # 처마 밑 병들 (기억 결정)
+		var x := -w / 2 + 14 + i * 12
+		draw_rect(Rect2(x, -d + 8, 6, 9), Color(0.6, 0.8, 0.8, 0.5))
+		draw_circle(Vector2(x + 3, -d + 13), 1.6, Color(TEAL, 0.5 + 0.3 * sin(_t * 2.0 + i)))
+
+
+func _grave() -> void:
+	# 묘비: 잊힐수록 이름이 흐려져요. 등불로 비추면 잠깐 또렷해짐
+	_oval(Vector2(0, 0), 10, 3.5, Color(0, 0, 0, 0.3))
+	draw_colored_polygon(PackedVector2Array([Vector2(-7, 0), Vector2(7, 0), Vector2(7, -16), Vector2(4, -20), Vector2(-4, -20), Vector2(-7, -16)]), Color("7a7a72"))
+	var lit: bool = main.is_lit(global_position)
+	var fade := 0.15 + 0.1 * float(int(sid) % 3) if sid.is_valid_int() else 0.2
+	var a := 0.9 if lit else fade
+	for i in 2:
+		draw_line(Vector2(-4, -14 + i * 4), Vector2(4, -14 + i * 4), Color(0.2, 0.2, 0.2, a), 1.0)
+	if lit:
+		draw_circle(Vector2(0, -10), 9.0, Color(TEAL, 0.08))
+
+
+func _keepergrave() -> void:
+	# 가장 안쪽, 이름 없는 묘비 + 할머니가 매일 갈아 두는 작은 등불
+	_oval(Vector2(0, 0), 14, 4, Color(0, 0, 0, 0.35))
+	draw_colored_polygon(PackedVector2Array([Vector2(-9, 0), Vector2(9, 0), Vector2(9, -22), Vector2(5, -27), Vector2(-5, -27), Vector2(-9, -22)]), Color("8a8a80"))
+	if main.is_lit(global_position) or main.state.flag("grave_done"):
+		# 등불 빛 안에서만: '마지막 우물지기' (우물 문양)
+		draw_arc(Vector2(0, -15), 4, 0, TAU, 12, TEAL, 1.2)
+		for k in 3:
+			draw_line(Vector2(-2 + k * 2, -12), Vector2(-2 + k * 2, -9), TEAL, 1.0)
+	# 작은 등불
+	var f := 0.7 + 0.2 * sin(_t * 6.0)
+	draw_rect(Rect2(12, -8, 6, 8), Color("4a3a2a"))
+	draw_rect(Rect2(13, -7, 4, 5), Color(1.0, 0.8, 0.4, f))
+	draw_circle(Vector2(15, -5), 7.0, Color(1.0, 0.8, 0.4, 0.12 * f))
+
+
+func _wellwall() -> void:
+	# 우물 아래: 둥근 돌벽과 얕은 물웅덩이
+	_oval(Vector2(0, 10), 300, 220, Color(0.12, 0.16, 0.18))
+	_oval(Vector2(0, 10), 280, 200, Color(0.14, 0.18, 0.2))
+	for i in 5:
+		var p := Vector2(-180 + i * 90, 60 + (i % 2) * 70)
+		_oval(p, 40, 12, Color(0.2, 0.35, 0.38, 0.6))
+		_oval(p, 30 + sin(_t + i) * 3.0, 8, Color(0.3, 0.6, 0.6, 0.2))
+	# 위에서 내려오는 희미한 빛 (우물 입구)
+	draw_rect(Rect2(-20, -260, 40, 60), Color(0.6, 0.9, 0.9, 0.06))
+
+
+func _deepgate() -> void:
+	# 최종 보스를 쓰러뜨린 뒤 열린 바닥 = 2층으로 가는 길
+	_oval(Vector2(0, 0), 34, 16, Color("040404"))
+	_oval(Vector2(0, 0), 26, 11, Color("000000"))
+	for i in 6:
+		var ph := fmod(_t * 0.3 + i / 6.0, 1.0)
+		draw_circle(Vector2(sin(i * 2.4) * 16.0, -ph * 40.0), 1.5, Color(TEAL, (1.0 - ph) * 0.8))
 
 
 # ───────── 도우미 ─────────

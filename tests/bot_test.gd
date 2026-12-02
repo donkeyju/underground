@@ -9,6 +9,7 @@ var p
 var t := 0.0
 var fighting := false
 var fight_target = null       # 특정 대상 (여왕 등)
+var final_boss = null
 var _shots := {}
 
 
@@ -235,7 +236,91 @@ func _run() -> void:
 	await _until(func(): return st.flag("crystal_done") and _idle(), 30.0, "crystal_done")
 	_set_hand("axe")
 
-	# 11) 에필로그
+	# 11) 북: 연의 장 (성문 앞길 → 배수로 → 기록실)
+	await _goto("village", "east")
+	await _until(_idle, 10.0, "idle in village")
+	await _goto("gate_road", "south", Vector2(800, 154))
+	_shot("21_gate_road")
+	_set_hand("lantern")
+	await _until(func(): return st.flag("drain_door"), 10.0, "drain_door")
+	p.position = Vector2(799, 150)
+	main.joystick.output = Vector2(0, -1)
+	await _until(func(): return main.map_id == "archive", 6.0, "enter archive")
+	main.joystick.output = Vector2.ZERO
+	await _wait(0.6)
+	_shot("22_archive")
+	p.position = Vector2(150, 210)
+	await _until(func(): return st.flag("archive_done") and _idle(), 20.0, "archive_done")
+	p.position = Vector2(312, 182)
+	await _until(func(): return st.flag("lens_taken"), 5.0, "lens_taken")
+	_set_hand("axe")
+	await _goto("village", "north")
+	await _until(func(): return st.flag("yeon_gone") and _idle(), 20.0, "yeon_gone")
+
+	# 12) 서: 모리 영감의 장
+	p.position = Vector2(662, 545)
+	await _until(func(): return st.flag("cradle_seen") and _idle(), 20.0, "cradle_seen")
+	await _talk_to("shop", Vector2(690, 272))
+	await _until(func(): return st.flag("mori_quest") and _idle(), 20.0, "mori_quest")
+	await _goto("junk_hill", "east", Vector2(130, 320))
+	_shot("23_junk_hill")
+	p.position = Vector2(110, 302)
+	await _until(func(): return st.flag("jar_found"), 8.0, "jar_found")
+	await _goto("village", "west")
+	await _talk_to("woman", Vector2(640, 520))
+	await _wait(0.2)
+	_shot("24_choice")
+	await _until(func(): return st.flag("jar_returned") and _idle(), 20.0, "jar_returned")
+	await _talk_to("shop", Vector2(690, 272))
+	await _until(func(): return st.flag("ring_got") and _idle(), 20.0, "ring_got")
+
+	# 13) 남: 묘지 → 이름 먹는 새 → 이름 없는 묘비
+	p.hp = p.max_hp()
+	await _goto("graveyard", "north", Vector2(450, 300))
+	_shot("25_graveyard")
+	p.position = Vector2(450, 500)
+	await _wait(0.3)
+	fight_target = _find_kind("namebird")
+	fighting = true
+	await _until(func(): return st.flag("namebird_done"), 120.0, "namebird_done")
+	fighting = false
+	fight_target = null
+	p.attack_held = false
+	main.joystick.output = Vector2.ZERO
+	await _until(_idle, 20.0, "namebird scene")
+	_set_hand("lantern")
+	p.position = Vector2(450, 640)
+	await _until(func(): return st.flag("grave_done") and _idle(), 20.0, "grave_done")
+	_shot("26_grave")
+	_set_hand("axe")
+
+	# 14) 등불 2단계 → 우물
+	if st.items["memory"] < 15:
+		st.add_item("memory", 15)
+	print("LANTERN parts glass=%d wick=%d ring=%d up=%s" % [st.items["glass"], st.items["wick"], st.items["ring"], st.upgrade_lantern()])
+	await _goto("village", "south")
+	_set_hand("lantern")
+	p.position = Vector2(460, 372)
+	await _until(func(): return st.flag("well_open") and _idle(), 20.0, "well_open")
+	_shot("27_well_open")
+	_set_hand("axe")
+	await _talk_to("wellgate", Vector2(460, 376))
+	await _until(func(): return main.map_id == "well_bottom" and _idle(), 10.0, "well_bottom")
+
+	# 15) 최종 보스
+	p.hp = p.max_hp()
+	p.position = Vector2(340, 140)
+	await _wait(0.5)
+	var boss = _find_kind("swallower")
+	final_boss = boss
+	await _until(func(): return st.flag("swallower_done"), 200.0, "swallower_done")
+	final_boss = null
+	main.joystick.output = Vector2.ZERO
+	p.attack_held = false
+	await _until(_idle, 30.0, "final scene")
+	_shot("29_deepgate")
+
+	# 16) 에필로그
 	await _goto("village", "east")
 	await _until(func(): return st.flag("epilogue_start") and _idle(), 20.0, "epilogue_start")
 	_shot("18_epilogue_night")
@@ -254,11 +339,13 @@ func _run() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	if t > 400.0:
+	if t > 800.0:
 		print("GLOBAL TIMEOUT")
 		get_tree().quit()
 	if fighting and _idle():
 		_fight()
+	if final_boss != null and is_instance_valid(final_boss) and _idle():
+		_fight_final(final_boss)
 
 
 func _fight() -> void:
@@ -300,3 +387,34 @@ func _fight() -> void:
 				best = c
 		p.attack_held = false
 		main.joystick.output = (best.position - p.position).normalized() if best else Vector2(sin(t * 0.5), cos(t * 0.3)).normalized()
+
+
+func _find_kind(k: String):
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.kind == k:
+			return e
+	return null
+
+
+## 최종 보스: 숨으면 등불로 심장을 찾아 비추고, 끌려 나오면 도끼로 바꿔 때리기
+func _fight_final(b) -> void:
+	if p.hp < p.max_hp() * 0.4:
+		p.try_potion()
+	if b.state == b.State.HIDDEN:
+		if not _shots.has("28_final_hidden"):
+			_shot("28_final_hidden")
+		_set_hand("lantern")
+		p.attack_held = false
+		var d: Vector2 = b.core - p.position
+		main.joystick.output = d.normalized() if d.length() > 30.0 else Vector2.ZERO
+	elif b.state in [b.State.SLEEP, b.State.INTRO, b.State.SINK, b.State.RISE, b.State.DEAD]:
+		_set_hand("axe")
+		p.attack_held = false
+		main.joystick.output = (b.position - p.position).normalized() if b.state == b.State.SLEEP else Vector2.ZERO
+	else:
+		_set_hand("axe")
+		if b.state == b.State.STUNNED and not _shots.has("28b_final_stunned"):
+			_shot("28b_final_stunned")
+		var d: Vector2 = b.position - p.position
+		main.joystick.output = d.normalized() if d.length() > 40.0 else Vector2.ZERO
+		p.attack_held = d.length() < 70.0

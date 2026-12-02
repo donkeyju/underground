@@ -16,6 +16,8 @@ const SPIT_DAMAGE := 10
 const SUMMON_INTERVAL := 9.0
 
 var nest_rect: Rect2
+var boss_title := "고철 두더지 여왕"
+var wake_text := "고철 두더지 여왕이 깨어났다!"
 var phase := 1
 var state := State.SLEEP
 var _t := 0.0
