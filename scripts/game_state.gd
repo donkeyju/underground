@@ -5,6 +5,8 @@ extends RefCounted
 
 const Data = preload("res://scripts/data.gd")
 const SAVE_PATH := "user://save.json"
+const DEV_SAVE_PATH := "user://save_dev.json"   # 개발자 모드는 따로 저장 (진짜 진행 기록을 안 건드려요)
+var save_path := SAVE_PATH
 const BAG_SIZE := 24   # 장비를 담을 수 있는 칸 수
 
 signal changed   # 가진 것이 바뀌면 화면(UI)에 알려주는 신호
@@ -283,27 +285,39 @@ func upgrade_lantern() -> bool:
 # ───────── 저장 / 불러오기 ─────────
 ## 웹에서는 브라우저 저장소에 저장돼요. 새로고침해도 이어서 할 수 있어요.
 
-func save() -> void:
-	var data := {
+## 지금 가진 것 전부를 표 하나로 (저장·개발자 모드 바로가기에 써요)
+func to_dict() -> Dictionary:
+	return {
 		"gears": gears, "items": items, "bag": bag, "equipped": equipped,
 		"weapon_level": weapon_level, "cores": cores,
 		"queen_defeated": queen_defeated, "next_id": _next_id,
 		"lantern_level": lantern_level, "flags": flags,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+
+
+func save() -> void:
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(data))
+		f.store_string(JSON.stringify(to_dict()))
 
 
 func load_save() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path, FileAccess.READ)
 	if f == null:
 		return false
 	var data = JSON.parse_string(f.get_as_text())
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
+	from_dict(data)
+	return true
+
+
+## 표 하나로부터 가진 것 전부를 되살려요
+func from_dict(data: Dictionary) -> void:
+	for k in items:
+		items[k] = 0
 	gears = int(data.get("gears", 0))
 	for k in data.get("items", {}):
 		items[k] = int(data["items"][k])
@@ -323,7 +337,6 @@ func load_save() -> bool:
 	for k in data.get("flags", {}):
 		flags[str(k)] = bool(data["flags"][k])
 	changed.emit()
-	return true
 
 
 func _fix_equipment(eq: Dictionary) -> Dictionary:
@@ -335,5 +348,5 @@ func _fix_equipment(eq: Dictionary) -> Dictionary:
 
 
 func reset_save() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(SAVE_PATH)
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(save_path)

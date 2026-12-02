@@ -1,0 +1,1164 @@
+[
+	{
+		"hand": "axe",
+		"label": "1. 프롤로그 끝",
+		"map": "village",
+		"pos": [
+			460.0,
+			428.0
+		],
+		"state": {
+			"bag": [],
+			"cores": [
+				"",
+				""
+			],
+			"equipped": {
+				"boots": null,
+				"gloves": null,
+				"helmet": null,
+				"suit": null
+			},
+			"flags": {
+				"proclamation": true,
+				"prologue_done": true
+			},
+			"gears": 0.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 0.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 0.0,
+				"memory_jar": 0.0,
+				"potion": 3.0,
+				"queen_shard": 0.0,
+				"ring": 0.0,
+				"scrap": 0.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 1.0,
+			"queen_defeated": false,
+			"weapon_level": 0.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "2. 비석 3개 끝",
+		"map": "field",
+		"pos": [
+			1176.0,
+			190.0
+		],
+		"state": {
+			"bag": [],
+			"cores": [
+				"",
+				""
+			],
+			"equipped": {
+				"boots": null,
+				"gloves": null,
+				"helmet": null,
+				"suit": null
+			},
+			"flags": {
+				"basket": true,
+				"herb_quest": true,
+				"mori_lantern": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true
+			},
+			"gears": 0.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 0.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 0.0,
+				"memory_jar": 0.0,
+				"potion": 3.0,
+				"queen_shard": 0.0,
+				"ring": 0.0,
+				"scrap": 0.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 1.0,
+			"queen_defeated": false,
+			"weapon_level": 0.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "3. 땅굴 (강화 끝)",
+		"map": "tunnel",
+		"pos": [
+			50.0,
+			340.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"basket": true,
+				"crack_seen": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"mori_lantern": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true
+			},
+			"gears": 2606.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 0.0,
+				"memory_jar": 0.0,
+				"potion": 3.0,
+				"queen_shard": 0.0,
+				"ring": 0.0,
+				"scrap": 213.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 8.0,
+			"queen_defeated": false,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "4. 여왕 직전",
+		"map": "nest",
+		"pos": [
+			60.0,
+			290.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"knights_done": true,
+				"mori_lantern": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true
+			},
+			"gears": 2655.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 2.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 0.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 10.0,
+			"queen_defeated": false,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "5. 세 장 시작",
+		"map": "village",
+		"pos": [
+			895.0,
+			320.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"crystal_done": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"knights_done": true,
+				"mori_lantern": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true
+			},
+			"gears": 2655.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 10.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 11.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "6. 북: 성문 앞길",
+		"map": "gate_road",
+		"pos": [
+			800.0,
+			154.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"crystal_done": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"knights_done": true,
+				"mori_lantern": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"title_gate_road": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true
+			},
+			"gears": 2655.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 10.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 11.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "7. 서: 모리 부탁 뒤",
+		"map": "village",
+		"pos": [
+			690.0,
+			272.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"archive_done": true,
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"cradle_seen": true,
+				"crystal_done": true,
+				"drain_door": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"knights_done": true,
+				"lens_taken": true,
+				"mori_lantern": true,
+				"mori_quest": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"title_gate_road": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true,
+				"yeon_gone": true
+			},
+			"gears": 2655.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 1.0,
+				"memory": 10.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 11.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "8. 남: 묘지",
+		"map": "graveyard",
+		"pos": [
+			450.0,
+			300.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"archive_done": true,
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"cradle_seen": true,
+				"crystal_done": true,
+				"drain_door": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"jar_found": true,
+				"jar_returned": true,
+				"knights_done": true,
+				"lens_taken": true,
+				"mori_lantern": true,
+				"mori_quest": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"ring_got": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"title_gate_road": true,
+				"title_graveyard": true,
+				"title_junk_hill": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true,
+				"yeon_gone": true
+			},
+			"gears": 2655.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 1.0,
+				"memory": 10.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 1.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 1.0,
+			"next_id": 11.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "9. 우물 열기 전",
+		"map": "village",
+		"pos": [
+			460.0,
+			588.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"archive_done": true,
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"cradle_seen": true,
+				"crystal_done": true,
+				"drain_door": true,
+				"grave_done": true,
+				"grave_seen": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"jar_found": true,
+				"jar_returned": true,
+				"knights_done": true,
+				"lens_taken": true,
+				"mori_lantern": true,
+				"mori_quest": true,
+				"namebird_done": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"ring_got": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"title_gate_road": true,
+				"title_graveyard": true,
+				"title_junk_hill": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"yeon_done": true,
+				"yeon_gone": true
+			},
+			"gears": 2600.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 12.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 2.0,
+			"next_id": 12.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "10. 최종 보스 직전",
+		"map": "well_bottom",
+		"pos": [
+			340.0,
+			60.0
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"archive_done": true,
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"cradle_seen": true,
+				"crystal_done": true,
+				"drain_door": true,
+				"grave_done": true,
+				"grave_seen": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"jar_found": true,
+				"jar_returned": true,
+				"knights_done": true,
+				"lens_taken": true,
+				"mori_lantern": true,
+				"mori_quest": true,
+				"namebird_done": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"ring_got": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"title_gate_road": true,
+				"title_graveyard": true,
+				"title_junk_hill": true,
+				"title_well_bottom": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"well_open": true,
+				"yeon_done": true,
+				"yeon_gone": true
+			},
+			"gears": 2600.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 12.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 2.0,
+			"next_id": 12.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	},
+	{
+		"hand": "axe",
+		"label": "11. 에필로그 전",
+		"map": "well_bottom",
+		"pos": [
+			283.338165283203,
+			329.986236572266
+		],
+		"state": {
+			"bag": [
+				{
+					"base": 3.0,
+					"grade": 0.0,
+					"id": 5.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				{
+					"base": 10.0,
+					"grade": 1.0,
+					"id": 6.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				{
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 7.0,
+					"level": 0.0,
+					"slot": "boots"
+				}
+			],
+			"cores": [
+				"core_fire",
+				"core_elec"
+			],
+			"equipped": {
+				"boots": {
+					"base": 12.0,
+					"grade": 2.0,
+					"id": 4.0,
+					"level": 0.0,
+					"slot": "boots"
+				},
+				"gloves": {
+					"base": 14.0,
+					"grade": 2.0,
+					"id": 3.0,
+					"level": 0.0,
+					"slot": "gloves"
+				},
+				"helmet": {
+					"base": 9.0,
+					"grade": 2.0,
+					"id": 1.0,
+					"level": 0.0,
+					"slot": "helmet"
+				},
+				"suit": {
+					"base": 30.0,
+					"grade": 2.0,
+					"id": 2.0,
+					"level": 0.0,
+					"slot": "suit"
+				}
+			},
+			"flags": {
+				"archive_done": true,
+				"basket": true,
+				"bot_glyph": true,
+				"bot_glyph_done": true,
+				"cart_fixed": true,
+				"crack_seen": true,
+				"cradle_seen": true,
+				"crystal_done": true,
+				"drain_door": true,
+				"grave_done": true,
+				"grave_seen": true,
+				"herb_forgot": true,
+				"herb_quest": true,
+				"jar_found": true,
+				"jar_returned": true,
+				"knights_done": true,
+				"lens_taken": true,
+				"mori_lantern": true,
+				"mori_quest": true,
+				"namebird_done": true,
+				"proclamation": true,
+				"prologue_done": true,
+				"rails_seen": true,
+				"ring_got": true,
+				"smith_sealed": true,
+				"stone1": true,
+				"stone2": true,
+				"stone3": true,
+				"stone3_seen": true,
+				"stones_done": true,
+				"swallower_done": true,
+				"title_gate_road": true,
+				"title_graveyard": true,
+				"title_junk_hill": true,
+				"title_well_bottom": true,
+				"watch_done": true,
+				"watch_found": true,
+				"watch_seen": true,
+				"well_open": true,
+				"yeon_done": true,
+				"yeon_gone": true
+			},
+			"gears": 2600.0,
+			"items": {
+				"cart_part": 0.0,
+				"core_elec": 1.0,
+				"core_fire": 0.0,
+				"glass": 0.0,
+				"memory": 32.0,
+				"memory_jar": 0.0,
+				"potion": 4.0,
+				"queen_shard": 1.0,
+				"ring": 0.0,
+				"scrap": 231.0,
+				"wick": 0.0
+			},
+			"lantern_level": 2.0,
+			"next_id": 13.0,
+			"queen_defeated": true,
+			"weapon_level": 5.0
+		}
+	}
+]

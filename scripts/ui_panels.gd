@@ -6,6 +6,7 @@ extends Control
 const Data = preload("res://scripts/data.gd")
 const GameState = preload("res://scripts/game_state.gd")
 const EquipDoll = preload("res://scripts/equip_doll.gd")
+const Maps = preload("res://scripts/maps.gd")
 
 const GLYPHS := "◈▽ ◇△ ▲◈▽"   # 아이의 첫 고대어 (아직 해석 불가)
 
@@ -124,6 +125,9 @@ func _rebuild() -> void:
 		"clear":
 			title.text = "1층 클리어!"
 			_build_clear(box)
+		"dev":
+			title.text = "개발자 모드"
+			_build_dev(box)
 
 
 # ───────── 가방 ─────────
@@ -491,6 +495,88 @@ func _build_shop(box: VBoxContainer) -> void:
 	sb.disabled = normals.is_empty()
 	box.add_child(sb)
 	box.add_child(_label("장비는 가방에서 하나씩 팔 수도 있어요.", Color("9a8a7a")))
+
+
+# ───────── 개발자 모드 ─────────
+
+func _build_dev(box: VBoxContainer) -> void:
+	var st = main.state
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+
+	list.add_child(_label("바로가기 (그 시점의 진행·장비로)", Color("ffd27a")))
+	var g := _dev_grid(list)
+	for cp in main.dev_checkpoints():
+		var c: Dictionary = cp
+		g.add_child(_dev_btn(c["label"], func(): main.dev_load_checkpoint(c)))
+
+	list.add_child(_label("맵 이동 (진행은 그대로)", Color("ffd27a")))
+	g = _dev_grid(list)
+	for id in Maps.MAPS:
+		var mid: String = id
+		g.add_child(_dev_btn(Maps.MAPS[id]["name"], func(): main.dev_goto_map(mid)))
+
+	list.add_child(_label("치트", Color("ffd27a")))
+	g = _dev_grid(list)
+	g.add_child(_dev_btn("무적: " + ("켬" if main.dev_god else "끔"), func():
+		main.dev_god = not main.dev_god
+		_rebuild()))
+	g.add_child(_dev_btn("한 방: " + ("켬" if main.dev_onehit else "끔"), func():
+		main.dev_onehit = not main.dev_onehit
+		_rebuild()))
+	g.add_child(_dev_btn("대화 자동 넘김: " + ("켬" if main.dialogue.auto_advance else "끔"), func():
+		main.dialogue.auto_advance = not main.dialogue.auto_advance
+		_rebuild()))
+	g.add_child(_dev_btn("체력 가득", func():
+		main.player.hp = main.player.max_hp()))
+	g.add_child(_dev_btn("톱니 +1000", func():
+		st.add_gears(1000)
+		_rebuild()))
+	g.add_child(_dev_btn("재료 채우기", func():
+		st.add_item("scrap", 300)
+		st.add_item("memory", 40)
+		for k in ["glass", "wick", "ring", "queen_shard"]:
+			if st.items.get(k, 0) < 1:
+				st.add_item(k, 1)
+		_rebuild()))
+	g.add_child(_dev_btn("무기 +1 (지금 %d)" % st.weapon_level, func():
+		st.weapon_level = mini(st.weapon_level + 1, 5)
+		st.changed.emit()
+		_rebuild()))
+	g.add_child(_dev_btn("등불 +1 (지금 %d)" % st.lantern_level, func():
+		st.lantern_level = mini(st.lantern_level + 1, 3)
+		st.changed.emit()
+		_rebuild()))
+	list.add_child(HSeparator.new())
+	var rb := _dev_btn("정말 지울까요? 한 번 더" if _reset_armed else "개발용 기록 지우고 처음부터", _on_reset)
+	list.add_child(rb)
+	var note := _label("개발자 모드는 따로 저장돼요. 원래 주소로 들어가면 진짜 진행 기록 그대로예요.", Color("9a8a7a"))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(200, 0)
+	list.add_child(note)
+
+
+func _dev_grid(parent: Control) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 4)
+	parent.add_child(g)
+	return g
+
+
+func _dev_btn(text: String, on_press: Callable) -> Button:
+	var b := _button(text, on_press, Vector2(0, 26))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.add_theme_font_size_override("font_size", 11)
+	return b
 
 
 # ───────── 촌장 ─────────

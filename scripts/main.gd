@@ -90,12 +90,20 @@ var _overlay
 var _music: AudioStreamPlayer
 var _gate_msg_t := 0.0
 
+# 개발자 모드 (주소 끝에 ?dev 를 붙이면 켜져요)
+var dev := false
+var dev_god := false       # 무적
+var dev_onehit := false    # 한 방 (공격력 20배)
+
 
 func _ready() -> void:
 	_setup_keyboard()
 
 	# 0) 가진 것 불러오기 (저장된 게 있으면 이어서)
 	state = GameState.new()
+	dev = _detect_dev()
+	if dev:
+		state.save_path = GameState.DEV_SAVE_PATH
 	state.load_save()
 	state.changed.connect(func(): _save_dirty = true)
 
@@ -130,8 +138,21 @@ func _ready() -> void:
 	story.main = self
 	add_child(story)
 
-	# 5) 마을에서 시작
-	load_map("village", "start")
+	# 5) 마을에서 시작 (개발자 모드로 건너뛴 거면 그 맵, 그 자리에서)
+	if Engine.has_meta("dev_jump"):
+		var j: Dictionary = Engine.get_meta("dev_jump")
+		Engine.remove_meta("dev_jump")
+		dev_god = j.get("god", false)
+		dev_onehit = j.get("onehit", false)
+		hand = j.get("hand", "axe")
+		story._recapped = true
+		load_map(j["map"], Maps.MAPS[j["map"]]["entries"].keys()[0])
+		if j.get("pos") != null:
+			player.position = Vector2(j["pos"][0], j["pos"][1])
+			camera.position = player.position
+			camera.reset_smoothing()
+	else:
+		load_map("village", "start")
 
 
 func _setup_keyboard() -> void:
@@ -214,6 +235,10 @@ func _build_ui() -> void:
 	b = _make_button(root, "가방", 17.0, Vector2(-26, 44), Color(0.45, 0.35, 0.25), Vector2(1, 0))
 	b.pressed.connect(func(): _open_ui("bag"))
 	buttons["bag"] = b
+	if dev:
+		b = _make_button(root, "DEV", 15.0, Vector2(-26, 96), Color(0.55, 0.2, 0.5), Vector2(1, 0))
+		b.pressed.connect(func(): _open_ui("dev"))
+		buttons["dev"] = b
 
 	# 대화창 (화면 아래 1/3)
 	var dlg_layer := CanvasLayer.new()
@@ -787,6 +812,51 @@ func interact() -> void:
 			player.attack_held = false
 			return
 		_open_ui(nearby_npc.npc_id)
+
+
+# ───────── 개발자 모드 ─────────
+
+func _detect_dev() -> bool:
+	if OS.has_feature("web"):
+		var r = JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('dev')", true)
+		return r == true
+	return "--dev" in OS.get_cmdline_user_args()
+
+
+## 자동 테스트가 남긴 바로가기 목록 (data/checkpoints.json)
+func dev_checkpoints() -> Array:
+	var f := FileAccess.open("res://data/checkpoints.json", FileAccess.READ)
+	if f == null:
+		return []
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Array else []
+
+
+## 바로가기: 그 시점의 가진 것·이야기 진행을 통째로 불러와서 그 맵, 그 자리로
+func dev_load_checkpoint(cp: Dictionary) -> void:
+	state.from_dict(cp["state"])
+	_dev_jump(str(cp["map"]), cp["pos"], str(cp.get("hand", "axe")))
+
+
+func dev_goto_map(id: String) -> void:
+	_dev_jump(id, null, hand)
+
+
+## 진행 중이던 장면이 꼬이지 않게, 저장한 뒤 게임을 통째로 새로 시작해서 그 자리로 가요
+func _dev_jump(map: String, pos, h: String) -> void:
+	state.save()
+	Engine.set_meta("dev_jump", {"map": map, "pos": pos, "hand": h, "god": dev_god, "onehit": dev_onehit})
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	var tree := get_tree()
+	var parent := get_parent()
+	var fresh = load("res://scenes/main.tscn").instantiate()
+	fresh.process_mode = process_mode
+	parent.remove_child(self)
+	queue_free()
+	parent.add_child(fresh)
+	if parent == tree.root:
+		tree.current_scene = fresh
 
 
 func _open_ui(which: String) -> void:

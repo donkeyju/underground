@@ -219,7 +219,7 @@ func _start_attack() -> void:
 func _do_attack_hit(a: Dictionary) -> void:
 	var is_finisher := _combo_index == COMBO.size() - 1
 	var hit_center: Vector2 = position + facing * (a["reach"] * 0.6)
-	var dmg: float = a["damage"] * main.state.attack_mult()
+	var dmg: float = a["damage"] * main.state.attack_mult() * (20.0 if main.dev_onehit else 1.0)
 	var attr: String = main.state.weapon_attr()
 	var hit_any := false
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -350,7 +350,7 @@ func try_potion() -> void:
 
 
 func take_damage(amount: int, from_pos: Vector2) -> void:
-	if state == State.DEAD or _invincible > 0.0 or main.cutscene:
+	if state == State.DEAD or _invincible > 0.0 or main.cutscene or main.dev_god:
 		return
 	amount = maxi(1, amount - main.state.defense())   # 방어력만큼 덜 아파요
 	hp -= amount

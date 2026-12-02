@@ -26,6 +26,20 @@ func _ready() -> void:
 	_run()
 
 
+## 개발자 모드 바로가기: 지금 이 순간의 진행·장비·위치를 기록해 둬요 (끝나면 data/checkpoints.json)
+var _cps: Array = []
+func _cp(label: String) -> void:
+	_cps.append({"label": label, "map": main.map_id, "pos": [p.position.x, p.position.y],
+		"hand": main.hand, "state": JSON.parse_string(JSON.stringify(st.to_dict()))})
+	print("CP ", label)
+
+
+func _write_cps() -> void:
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://data/checkpoints.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(_cps, "\t"))
+	print("CP written ", _cps.size())
+
+
 func _shot(name: String) -> void:
 	if _shots.has(name):
 		return
@@ -94,6 +108,7 @@ func _run() -> void:
 	_shot("02_proclamation")
 	await _until(func(): return st.flag("prologue_done") and _idle(), 20.0, "prologue_done")
 	_shot("03_after_prologue")
+	_cp("1. 프롤로그 끝")
 
 	# 1-1) 모리 영감: 등불이 왜 빛났을까
 	await _talk_to("shop", Vector2(690, 272))
@@ -129,6 +144,7 @@ func _run() -> void:
 		await _until(func(): return st.flag(s[0]) and _idle(), 20.0, s[0])
 	await _until(func(): return st.flag("stones_done"), 2.0, "stones_done")
 	_set_hand("axe")
+	_cp("2. 비석 3개 끝")
 
 	# 5) 잠깐 파밍
 	fighting = true
@@ -198,6 +214,7 @@ func _run() -> void:
 	main.joystick.output = Vector2.ZERO
 	await _wait(0.8)
 	_shot("13_tunnel")
+	_cp("3. 땅굴 (강화 끝)")
 	# 잊힌 경비봇 문양 (등불)
 	_set_hand("lantern")
 	p.position = Vector2(150, 222)
@@ -231,6 +248,7 @@ func _run() -> void:
 	# 10) 여왕
 	p.hp = p.max_hp()
 	await _goto("nest", "west")
+	_cp("4. 여왕 직전")
 	fight_target = main.queen
 	fighting = true
 	await _until(func(): return st.queen_defeated, 70.0, "queen defeated")
@@ -249,8 +267,10 @@ func _run() -> void:
 	# 11) 북: 연의 장 (성문 앞길 → 배수로 → 기록실)
 	await _goto("village", "east")
 	await _until(_idle, 10.0, "idle in village")
+	_cp("5. 세 장 시작")
 	await _goto("gate_road", "south", Vector2(800, 154))
 	_shot("21_gate_road")
+	_cp("6. 북: 성문 앞길")
 	_set_hand("lantern")
 	await _until(func(): return st.flag("drain_door"), 10.0, "drain_door")
 	p.position = Vector2(799, 150)
@@ -274,6 +294,7 @@ func _run() -> void:
 	await _until(func(): return st.flag("cradle_seen") and _idle(), 20.0, "cradle_seen")
 	await _talk_to("shop", Vector2(690, 272))
 	await _until(func(): return st.flag("mori_quest") and _idle(), 20.0, "mori_quest")
+	_cp("7. 서: 모리 부탁 뒤")
 	await _goto("junk_hill", "east", Vector2(130, 320))
 	_shot("23_junk_hill")
 	p.position = Vector2(110, 302)
@@ -296,6 +317,7 @@ func _run() -> void:
 	p.hp = p.max_hp()
 	await _goto("graveyard", "north", Vector2(450, 300))
 	_shot("25_graveyard")
+	_cp("8. 남: 묘지")
 	p.position = Vector2(450, 500)
 	await _wait(0.3)
 	fight_target = _find_kind("namebird")
@@ -317,6 +339,7 @@ func _run() -> void:
 		st.add_item("memory", 15)
 	print("LANTERN parts glass=%d wick=%d ring=%d up=%s" % [st.items["glass"], st.items["wick"], st.items["ring"], st.upgrade_lantern()])
 	await _goto("village", "south")
+	_cp("9. 우물 열기 전")
 	_set_hand("lantern")
 	p.position = Vector2(460, 372)
 	await _until(func(): return st.flag("well_open") and _idle(), 20.0, "well_open")
@@ -324,6 +347,7 @@ func _run() -> void:
 	_set_hand("axe")
 	await _talk_to("wellgate", Vector2(460, 376))
 	await _until(func(): return main.map_id == "well_bottom" and _idle(), 10.0, "well_bottom")
+	_cp("10. 최종 보스 직전")
 
 	# 15) 최종 보스
 	p.hp = p.max_hp()
@@ -337,6 +361,8 @@ func _run() -> void:
 	p.attack_held = false
 	await _until(_idle, 30.0, "final scene")
 	_shot("29_deepgate")
+	_cp("11. 에필로그 전")
+	_write_cps()
 
 	# 16) 에필로그
 	await _goto("village", "east")
