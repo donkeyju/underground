@@ -32,7 +32,7 @@ func _ready() -> void:
 	if kind == "equip":
 		label_text = GameState.equip_name(equip)
 		col = Data.GRADES[equip["grade"]]["color"]
-	elif kind == "item" and (item_id.begins_with("core") or item_id in ["glass", "wick", "queen_shard"]):
+	elif kind == "item" and (item_id.begins_with("core") or item_id in ["glass", "wick", "queen_shard", "cart_part"]):
 		label_text = Data.ITEMS[item_id]["name"]
 		col = Data.ITEMS[item_id]["color"]
 	if label_text != "":

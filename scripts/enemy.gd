@@ -95,9 +95,6 @@ func take_hit(base_dmg: float, dir: Vector2, knock: float, strong: bool, attr :=
 	elif attr != "" and attr == resist:
 		mult = Data.RESIST_MULT
 		col = Color("9a9a9a")
-	# 등불 3단계 '쫓는 빛': 빛 안에 있으면 더 아프게 맞아요
-	if _in_lantern():
-		mult *= Data.LANTERN_WEAKEN
 	var dmg := maxi(1, int(round(base_dmg * mult)))
 	hp -= dmg
 	_flash = 0.1

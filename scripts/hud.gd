@@ -9,6 +9,7 @@ var boss = null     # 싸우는 중인 보스 (없으면 null)
 var _info: Label
 var _boss_label: Label
 var _message: Label
+var _goal: Label        # 지금 목표
 var _message_t := 0.0
 var _message_len := 1.6
 
@@ -20,6 +21,12 @@ func _ready() -> void:
 	_info.position = Vector2(10, 22)
 	_info.size = Vector2(240, 30)
 	add_child(_info)
+
+	_goal = _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
+	_goal.position = Vector2(10, 54)
+	_goal.size = Vector2(260, 16)
+	_goal.add_theme_color_override("font_color", Color("9af0e0"))
+	add_child(_goal)
 
 	_boss_label = _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
 	_boss_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -41,7 +48,7 @@ func _ready() -> void:
 	# PC에서만 보이는 키보드 안내
 	if not DisplayServer.is_touchscreen_available():
 		var hint := _make_label(11, HORIZONTAL_ALIGNMENT_CENTER)
-		hint.text = "WASD 이동 · J 공격/대화 · K 회피 · L 드릴 · H 회복 · E 등불(누르고 있기) · I 가방"
+		hint.text = "WASD 이동 · J 공격/대화 · K 회피 · L 회전 베기 · H 회복 · E 도끼↔등불 · I 가방"
 		hint.anchor_top = 1.0
 		hint.anchor_bottom = 1.0
 		hint.anchor_left = 0.5
@@ -78,7 +85,7 @@ func _process(delta: float) -> void:
 		"fire": attr_text = " · 화염"
 		"elec": attr_text = " · 전기"
 		"overload": attr_text = " · 과부하"
-	_info.text = "톱니 %d\n드릴 +%d%s" % [st.gears, st.weapon_level, attr_text]
+	_info.text = "톱니 %d\n도끼 +%d%s" % [st.gears, st.weapon_level, attr_text]
 
 	if boss != null and is_instance_valid(boss) and not boss.dead:
 		var weak_name: String = Data.ATTR_INFO[boss.weak]["name"]
@@ -87,6 +94,7 @@ func _process(delta: float) -> void:
 	else:
 		_boss_label.visible = false
 
+	_goal.text = ("◆ " + main.objective) if main.objective != "" else ""
 	_message_t = maxf(_message_t - delta, 0.0)
 	_message.modulate.a = clampf(_message_t / 0.4, 0.0, 1.0)
 	queue_redraw()

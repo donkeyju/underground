@@ -1,6 +1,6 @@
 extends CharacterBody2D
-## 플레이어(굴착꾼) 스크립트예요.
-## 움직이기, 3단 콤보 공격, 회피(무적 대시), 스킬(회전 드릴)을 담당해요.
+## 플레이어(발굴꾼) 스크립트예요.
+## 움직이기, 3단 콤보 공격, 회피(무적 대시), 스킬(회전 베기)을 담당해요.
 ##
 ## '상태(State)'라는 개념을 써요. 캐릭터는 한 번에 한 가지 상태만 가져요.
 ##   NORMAL(평소) → 공격 버튼 → ATTACK(공격 중) → 끝나면 다시 NORMAL
@@ -27,7 +27,7 @@ const DODGE_TIME := 0.2
 const DODGE_COOLDOWN := 0.6
 
 const SKILL_TIME := 0.75
-const SKILL_TICK := 0.13       # 회전 드릴이 몇 초마다 한 번씩 때리는지
+const SKILL_TICK := 0.13       # 회전 베기가 몇 초마다 한 번씩 때리는지
 const SKILL_DAMAGE := 7
 const SKILL_RADIUS := 50.0
 const SKILL_COOLDOWN := 5.0
@@ -45,6 +45,7 @@ var _potion_cd := 0.0
 var state := State.NORMAL
 var facing := Vector2.RIGHT     # 바라보는 방향
 var attack_held := false        # 공격 버튼을 누르고 있는지 (꾹 누르면 연속 공격)
+var auto_dir := Vector2.ZERO    # 장면(컷신) 중 자동으로 걷는 방향
 
 var _attack_buffered := false   # 공격 중에 미리 눌러둔 다음 공격 (선입력)
 var _combo_index := 0
@@ -108,8 +109,8 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("potion"):
 		try_potion()
 	var wants_attack := attack_held or Input.is_action_pressed("attack") or _attack_buffered
-	# 등불을 들고 있으면 천천히 걷기만 (공격·회피 불가)
-	if main.lantern_up:
+	# 등불을 들고 있으면 공격할 수 없어요 (회피는 가능)
+	if (main.lantern_up and main.nearby_npc == null) or main.cutscene:
 		wants_attack = false
 		_attack_buffered = false
 
@@ -165,6 +166,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _get_input_dir() -> Vector2:
+	if main.cutscene:
+		return auto_dir   # 장면 중에는 이야기 감독(story.gd)이 대신 걸려요
 	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if joystick and joystick.output.length() > v.length():
 		v = joystick.output
@@ -180,7 +183,7 @@ func queue_attack() -> void:
 
 func _move_speed() -> float:
 	var sp: float = Data.PLAYER_BASE_SPEED * main.state.speed_mult()
-	return sp * 0.45 if main.lantern_up else sp
+	return sp * Data.LANTERN_WALK if main.lantern_up else sp
 
 
 func max_hp() -> int:
@@ -271,7 +274,9 @@ func _nearest_enemy(max_dist: float):
 # ───────── 회피 ─────────
 
 func try_dodge() -> void:
-	if state == State.DEAD or state == State.SKILL or _dodge_cd > 0.0 or main.lantern_up:
+	if main.cutscene:
+		return
+	if state == State.DEAD or state == State.SKILL or _dodge_cd > 0.0:
 		return
 	var dir := _get_input_dir()
 	_dodge_dir = dir.normalized() if dir.length() > 0.1 else facing
@@ -284,9 +289,11 @@ func try_dodge() -> void:
 	main.spawn_burst(position, Color("a07a5a"), 6, 60.0)
 
 
-# ───────── 스킬: 회전 드릴 ─────────
+# ───────── 스킬: 회전 베기 ─────────
 
 func try_skill() -> void:
+	if main.cutscene:
+		return
 	if state == State.DEAD or state == State.DODGE or _skill_cd > 0.0 or main.lantern_up:
 		return
 	state = State.SKILL
@@ -330,7 +337,7 @@ func try_potion() -> void:
 
 
 func take_damage(amount: int, from_pos: Vector2) -> void:
-	if state == State.DEAD or _invincible > 0.0:
+	if state == State.DEAD or _invincible > 0.0 or main.cutscene:
 		return
 	amount = maxi(1, amount - main.state.defense())   # 방어력만큼 덜 아파요
 	hp -= amount
@@ -441,7 +448,7 @@ func _draw() -> void:
 		var ang := _slash_dir.angle()
 		draw_arc(Vector2(0, -10), r, ang - 1.1, ang + 1.1, 16, Color(1, 0.95, 0.8, a), 4.0 if _slash_big else 2.5)
 
-	# 회전 드릴 이펙트
+	# 회전 베기 이펙트
 	if state == State.SKILL:
 		for i in 3:
 			var start := _anim_time * 18.0 + i * TAU / 3.0
@@ -469,7 +476,10 @@ func _draw_lantern(bob: float, sx: float) -> void:
 
 
 func _draw_weapon(bob: float) -> void:
-	# 드릴: 바라보는 방향으로 회전시켜 그려요
+	# 등불을 들고 있으면 도끼는 등에 메고 있어요 (안 그림)
+	if main.lantern_up:
+		return
+	# 도끼: 바라보는 방향으로 회전시켜 그려요
 	var ang := facing.angle()
 	var extend := 0.0
 	if state == State.ATTACK:
@@ -483,13 +493,14 @@ func _draw_weapon(bob: float) -> void:
 	elif state == State.SKILL:
 		ang = _anim_time * 25.0
 	draw_set_transform(Vector2(0, -12 + bob), ang, Vector2.ONE)
-	draw_rect(Rect2(2 + extend, -1.5, 7, 3), _c(Color("6b4a2b")))   # 손잡이
-	var tip := 9.0 + extend
+	draw_rect(Rect2(2 + extend, -1, 13, 2), _c(Color("6b4a2b")))   # 자루
+	var tip := 12.0 + extend
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(tip, -4), Vector2(tip + 11, 0), Vector2(tip, 4)
+		Vector2(tip - 1, -1.5), Vector2(tip + 2, -7), Vector2(tip + 6, -6), Vector2(tip + 7, 0),
+		Vector2(tip + 6, 4), Vector2(tip + 2, 5), Vector2(tip - 1, 1.5)
 	]), _c(Color("b8bcc4")))
-	draw_line(Vector2(tip + 3, -3), Vector2(tip + 5, 2), _c(Color("6d7078")), 1.0)
-	draw_line(Vector2(tip + 6, -2), Vector2(tip + 8, 1), _c(Color("6d7078")), 1.0)
+	draw_line(Vector2(tip + 6, -6), Vector2(tip + 7, 0), _c(Color("f0f2f4")), 1.0)   # 날 끝 반짝임
+	draw_line(Vector2(tip + 7, 0), Vector2(tip + 6, 4), _c(Color("f0f2f4")), 1.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

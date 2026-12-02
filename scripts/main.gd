@@ -20,6 +20,8 @@ const DamageNumber = preload("res://scripts/damage_number.gd")
 const Special = preload("res://scripts/special.gd")
 const LightOverlay = preload("res://scripts/light_overlay.gd")
 const Sfx = preload("res://scripts/sfx.gd")
+const Dialogue = preload("res://scripts/dialogue.gd")
+const Story = preload("res://scripts/story.gd")
 
 const MONSTER_SCRIPTS := {
 	"mole": preload("res://scripts/mole.gd"),
@@ -27,6 +29,7 @@ const MONSTER_SCRIPTS := {
 	"bot": preload("res://scripts/bot.gd"),
 	"queen": preload("res://scripts/queen.gd"),
 	"ratking": preload("res://scripts/ratking.gd"),
+	"knight": preload("res://scripts/knight.gd"),
 }
 
 
@@ -64,12 +67,17 @@ var _zoom_tween: Tween
 var _save_dirty := false
 var _save_timer := 0.0
 
-## 기억의 등불: 버튼을 누르고 있는 동안 들어 올려요 (빛 게이지가 있는 동안만)
-var lantern_held := false        # 버튼(또는 키)을 누르고 있는지
-var lantern_up := false          # 실제로 들고 있는지
-var lantern_charge := 4.0        # 남은 빛 (초)
-var lantern_near_hidden := false # 2단계부터: 숨은 것 근처에서 등불이 떨림
-var _lantern_locked := false     # 빛을 다 쓰면 조금 찰 때까지 못 들어요
+## 손에 든 것: 도끼 또는 기억의 등불 (바꾸기 버튼으로 교체)
+## 등불을 든 동안은 빛이 계속 켜져 있고, 공격은 못 해요 (회피는 가능)
+var hand := "axe"
+var lantern_up := false          # 지금 등불 빛이 켜져 있는지
+var lantern_near_hidden := false # 2단계부터: 숨은 것 근처에서 허리의 등불이 떨림
+var cutscene := false            # 이야기 장면 중 (조작 막힘)
+var objective := ""              # 화면 왼쪽 위 '지금 목표'
+var story                        # 이야기 감독 (story.gd)
+var dialogue                     # 대화창 (dialogue.gd)
+var _night_saved := -1.0
+var _controls: Array = []        # 장면 중에 숨길 조작 버튼들
 var _hidden: Array = []          # 이 맵의 '등불로 찾는 것' [{flag, pos, t}]
 var _overlay
 var _music: AudioStreamPlayer
@@ -111,6 +119,9 @@ func _ready() -> void:
 
 	# 4) 화면 UI
 	_build_ui()
+	story = Story.new()
+	story.main = self
+	add_child(story)
 
 	# 5) 마을에서 시작
 	load_map("village", "start")
@@ -175,7 +186,7 @@ func _build_ui() -> void:
 	b.cooldown_source = func(): return player.dodge_cooldown_ratio()
 	buttons["dodge"] = b
 
-	b = _make_button(root, "회전\n드릴", 22.0, Vector2(-92, -138), Color(0.75, 0.6, 0.2), Vector2(1, 1))
+	b = _make_button(root, "회전\n베기", 22.0, Vector2(-92, -138), Color(0.75, 0.6, 0.2), Vector2(1, 1))
 	b.pressed.connect(func(): player.try_skill())
 	b.cooldown_source = func(): return player.skill_cooldown_ratio()
 	buttons["skill"] = b
@@ -184,16 +195,23 @@ func _build_ui() -> void:
 	b.pressed.connect(func(): player.try_potion())
 	buttons["potion"] = b
 
-	# 등불: 누르고 있는 동안 들어 올림. 버튼의 어두운 부분 = 쓴 빛
+	# 바꾸기: 도끼 ↔ 등불 (버튼 글자 = 바꿔 들 것)
 	b = _make_button(root, "등불", 18.0, Vector2(-34, -140), Color(0.16, 0.62, 0.56), Vector2(1, 1))
-	b.held_changed.connect(func(h): lantern_held = h)
-	b.cooldown_source = func(): return 1.0 - lantern_charge / lantern_max_charge()
+	b.pressed.connect(toggle_hand)
 	buttons["lantern"] = b
+	_controls = [joystick] + buttons.values()
 
 	# 오른쪽 위 가방 버튼
 	b = _make_button(root, "가방", 17.0, Vector2(-26, 44), Color(0.45, 0.35, 0.25), Vector2(1, 0))
 	b.pressed.connect(func(): _open_ui("bag"))
 	buttons["bag"] = b
+
+	# 대화창 (화면 아래 1/3)
+	var dlg_layer := CanvasLayer.new()
+	dlg_layer.layer = 9
+	add_child(dlg_layer)
+	dialogue = Dialogue.new()
+	dlg_layer.add_child(dialogue)
 
 	hud = Hud.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -254,6 +272,8 @@ func _process(delta: float) -> void:
 		camera.offset = Vector2.ZERO
 
 	_update_lantern(delta)
+	joystick.visible = not cutscene and not ui.is_open()
+	npcs = npcs.filter(func(n): return is_instance_valid(n))
 	_update_nearby_npc()
 	_check_exits()
 	_update_respawns()
@@ -273,7 +293,9 @@ func _process(delta: float) -> void:
 func _update_nearby_npc() -> void:
 	nearby_npc = null
 	for npc in npcs:
-		npc.near = player.hp > 0 and npc.position.distance_to(player.position) < npc.TALK_RANGE
+		if not is_instance_valid(npc):
+			continue
+		npc.near = npc.talkable and not cutscene and player.hp > 0 and npc.position.distance_to(player.position) < npc.TALK_RANGE
 		if npc.near:
 			nearby_npc = npc
 	buttons["attack"].set_label("대화" if nearby_npc else "공격")
@@ -284,10 +306,6 @@ func is_safe_zone(_pos: Vector2) -> bool:
 
 
 # ───────── 기억의 등불 · 헤드램프 ─────────
-
-func lantern_max_charge() -> float:
-	return state.lantern_info()["charge"]
-
 
 func lantern_radius() -> float:
 	return state.lantern_info()["radius"]
@@ -317,18 +335,21 @@ func reveal_amount(flag_id: String) -> float:
 	return 0.0
 
 
+## 도끼 ↔ 등불 바꿔 들기
+func toggle_hand() -> void:
+	if cutscene or player.hp <= 0:
+		return
+	hand = "lantern" if hand == "axe" else "axe"
+	player.attack_held = false
+	spawn_burst(player.position + Vector2(0, -16), Color("6ff0dc") if hand == "lantern" else Color("c8c8c8"), 6, 40.0)
+
+
 func _update_lantern(delta: float) -> void:
-	var held := lantern_held or Input.is_action_pressed("lantern")
-	var can: bool = player.hp > 0 and not _transitioning and not ui.is_open()
-	if lantern_charge <= 0.0:
-		_lantern_locked = true
-	if _lantern_locked and lantern_charge >= 1.0:
-		_lantern_locked = false
-	lantern_up = held and can and not _lantern_locked
-	if lantern_up:
-		lantern_charge = maxf(lantern_charge - Data.LANTERN_DRAIN * delta, 0.0)
-	else:
-		lantern_charge = minf(lantern_charge + Data.LANTERN_RECHARGE * delta, lantern_max_charge())
+	if Input.is_action_just_pressed("lantern"):
+		toggle_hand()
+	lantern_up = hand == "lantern" and player.hp > 0 and not _transitioning
+	buttons["lantern"].set_label("도끼" if hand == "lantern" else "등불")
+	buttons["attack"].modulate.a = 0.35 if lantern_up and nearby_npc == null else 1.0
 
 	# 숨은 것 찾기: 빛 안에 0.6초 동안 비추면 드러나요
 	lantern_near_hidden = false
@@ -403,6 +424,7 @@ func load_map(id: String, entry: String) -> void:
 		var sp := Special.new()
 		sp.main = self
 		sp.t = sd["t"]
+		sp.sid = sd.get("sid", "")
 		sp.size = sd.get("s", Vector2.ZERO)
 		sp.big = sd.get("big", false)
 		sp.position = sd.get("p", Vector2.ZERO)
@@ -428,12 +450,7 @@ func load_map(id: String, entry: String) -> void:
 
 	# 4) 마을 사람
 	for n in map_data["npcs"]:
-		var npc := Npc.new()
-		npc.npc_id = n["id"]
-		npc.npc_name = n["name"]
-		npc.position = n["pos"]
-		world.add_child(npc)
-		npcs.append(npc)
+		add_npc(n["id"], n["name"], n["pos"])
 
 	# 5) 플레이어 위치, 카메라
 	player.arena = bounds
@@ -451,11 +468,14 @@ func load_map(id: String, entry: String) -> void:
 		_spawns.append(e)
 		for i in sp["count"]:
 			_spawn_monster(e)
-	if map_data.has("boss"):
+	if map_data.has("boss") and not (state.queen_defeated and not state.flag("crystal_done")):
 		_spawn_queen(map_data["boss"])
 
+	# 7) 밤이었다면 낮으로 (이야기 장면이 다시 밤으로 만들 수 있어요)
+	_night_saved = -1.0
 	hud.show_message(map_data["name"])
 	_save_dirty = true
+	story.on_map_loaded(id)
 
 
 func _check_exits() -> void:
@@ -592,6 +612,9 @@ func _drop_loot(kind: String, pos: Vector2, extra_gears := 0, minion := false) -
 		var mm: Array = t["memory"]
 		if randf() < mm[0]:
 			_spawn_pickup(pos, "item", randi_range(mm[1], mm[2]), "memory")
+	# 광차 부품: 철로를 본 뒤, 고치기 전까지 경비봇이 떨어뜨려요
+	if kind == "bot" and state.flag("rails_seen") and not state.flag("cart_fixed") and randf() < 0.7:
+		_spawn_pickup(pos, "item", 1, "cart_part")
 	if not minion and randf() < t.get("glass", 0.0):
 		_spawn_pickup(pos, "item", 1, "glass")
 	if randf() < t.get("shard", 0.0):
@@ -677,11 +700,7 @@ func on_queen_defeated(q) -> void:
 	var first_time: bool = not state.queen_defeated
 	state.queen_defeated = true
 	state.save()
-	if first_time:
-		await get_tree().create_timer(1.5).timeout
-		_open_ui("clear")
-	else:
-		hud.show_message("여왕을 다시 쓰러뜨렸다!")
+	story.on_queen_defeated(pos, first_time)
 
 
 # ───────── 플레이어 ─────────
@@ -695,7 +714,10 @@ func on_player_died() -> void:
 
 
 func interact() -> void:
-	if nearby_npc:
+	if nearby_npc and not cutscene:
+		if story.on_talk(nearby_npc):
+			player.attack_held = false
+			return
 		_open_ui(nearby_npc.npc_id)
 
 
@@ -707,11 +729,81 @@ func _open_ui(which: String) -> void:
 	for k in buttons:
 		buttons[k].reset()
 	joystick.reset()
-	# 마을 사람과 대화할 땐 두 사람 사이를 살짝 확대
+	joystick.visible = false
+	# 메뉴는 오른쪽 절반을 덮으니, 주인공(과 마을 사람)이 왼쪽 절반 가운데에 오게 카메라를 옮겨요
+	_lead = Vector2.ZERO
+	var center: Vector2 = player.position
 	if nearby_npc != null and which == nearby_npc.npc_id:
-		_lead = Vector2.ZERO
-		cinematic_zoom(1.35, 0.0, (player.position + nearby_npc.position) / 2.0 + Vector2(0, -14))
+		center = (player.position + nearby_npc.position) / 2.0
+	var mult := 1.25
+	var shift: float = get_viewport().get_visible_rect().size.x / 4.0 / (BASE_ZOOM * mult)
+	cinematic_zoom(mult, 0.0, center + Vector2(shift, -10))
 	ui.open(which)
+
+
+# ───────── 이야기 장면용 도우미 (story.gd가 불러요) ─────────
+
+## 장면 시작/끝: 조작 버튼을 숨기고 플레이어를 멈춰요
+func set_cutscene(on: bool) -> void:
+	cutscene = on
+	player.attack_held = false
+	player.auto_dir = Vector2.ZERO
+	joystick.reset()
+	for k in buttons:
+		buttons[k].reset()
+	for c in _controls:
+		c.visible = not on
+	if on:
+		player.make_invincible(0.5)
+
+
+## 밤: 어둠을 깔고 가로등·우물만 밝혀요
+func set_night(on: bool) -> void:
+	if on:
+		_overlay.dark = 0.62
+		_overlay.lights = []
+		for pd in map_data["props"]:
+			if pd["t"] == "lamp":
+				_overlay.lights.append([pd["p"] + Vector2(0, -20), 70.0, 0.85])
+		_overlay.lights.append([Vector2(460, 320), 90.0, 0.7])
+	else:
+		_overlay.dark = map_data.get("dark", 0.0)
+		_overlay.lights = map_data.get("lights", []).duplicate()
+
+
+func add_npc(id: String, nm: String, pos: Vector2, talkable := true):
+	var npc := Npc.new()
+	npc.npc_id = id
+	npc.npc_name = nm
+	npc.position = pos
+	npc.talkable = talkable
+	npc.main = self
+	world.add_child(npc)
+	npcs.append(npc)
+	return npc
+
+
+func add_special(t: String, pos: Vector2):
+	var sp := Special.new()
+	sp.main = self
+	sp.t = t
+	sp.position = pos
+	world.add_child(sp)
+	return sp
+
+
+## 망각의 기사 (땅굴 습격)
+func spawn_knight(pos: Vector2) -> void:
+	var m = MONSTER_SCRIPTS["knight"].new()
+	m.kind = "knight"
+	m.main = self
+	m.player = player
+	m.bounds = bounds
+	m.position = pos.clamp(bounds.position + Vector2(30, 30), bounds.end - Vector2(30, 30))
+	m.home = m.position
+	m.aggro = true
+	m.add_to_group("knights")
+	world.add_child(m)
 
 
 # ───────── 손맛 효과 ─────────

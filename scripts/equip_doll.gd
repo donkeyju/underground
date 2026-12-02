@@ -1,6 +1,6 @@
 extends Control
 ## 가방 화면의 '사람 모양 장비창'.
-## 가운데 굴착꾼 그림 주위에 칸이 있어요: 왼쪽 = 안전모·작업복·장갑, 오른쪽 = 무기(+핵 2칸)·장화
+## 가운데 발굴꾼 그림 주위에 칸이 있어요: 왼쪽 = 안전모·작업복·장갑, 오른쪽 = 무기(+핵 2칸)·장화
 ## 장착한 장비는 칸 안의 아이콘과 그림 위 색깔로 보여요. 칸을 누르면 slot_pressed 신호가 나가요.
 
 const Data = preload("res://scripts/data.gd")
@@ -77,8 +77,8 @@ func _draw() -> void:
 		draw_rect(Rect2(cx - 4, 30, 8, 7), Color("fff4b0"))
 	else:
 		draw_rect(Rect2(cx - 15, 34, 30, 8), Color("5a3a2a"))              # 머리카락
-	# 드릴 (오른손)
-	ItemIcon.draw(self, "drill", Vector2(cx + 42, 124), 1.6, Color("b8bcc4"))
+	# 도끼 (오른손)
+	ItemIcon.draw(self, "axe", Vector2(cx + 42, 124), 1.6, Color("b8bcc4"))
 
 	# ── 칸 ──
 	for id in SLOTS:
@@ -95,7 +95,7 @@ func _draw() -> void:
 		match id:
 			"weapon":
 				filled = true
-				kind = "drill"
+				kind = "axe"
 				content_col = Color("b8bcc4")
 				level = state.weapon_level
 				border = Color("ffd27a")

@@ -6,6 +6,9 @@ extends Node2D
 ##   sunken    : 반쯤 묻힌 지붕 + 등불로만 보이는 문
 ##   junk      : 쥐굴의 잡동사니 더미
 ##   interior / heightmarks / table / musicbox : 가라앉은 집 안
+##   (이야기) wellglow 우물 빛 / wellseal 봉쇄 줄 / castle 성벽 / herbs 약초밭 / watch 회중시계 / stone 비석
+##           chasm 끊긴 철로 / oldbot 잊힌 경비봇 / record 기록 사본 / crystal 기억 결정 / deephole 아래로 가는 굴
+##           letter 빈 편지 / silhouette 성벽 위 가면 쓴 그림자
 ## (그림은 임시 도형. 나중에 픽셀아트로 교체할 자리)
 
 const Sfx = preload("res://scripts/sfx.gd")
@@ -16,6 +19,7 @@ var t := ""
 var size := Vector2.ZERO
 var hidden_flag := ""       # 등불로 찾아야 하는 것이면 그 표시 이름
 var big := false
+var sid := ""               # 같은 종류가 여러 개일 때 구분 (비석 1·2·3 등)
 var _t := 0.0
 var _anim := false          # 매 프레임 다시 그려야 하는지
 var _playing := 0.0         # 오르골이 울리는 남은 시간
@@ -39,6 +43,26 @@ func _ready() -> void:
 			_add_rect_collision(Rect2(-26, -14, 52, 14))
 		"musicbox":
 			z_index = 1    # 식탁 위에 올려둔 것
+			_anim = true
+		"wellglow", "castle", "herbs", "watch", "record", "letter":
+			z_index = -1
+			_anim = true
+		"wellseal":
+			_anim = false
+		"stone":
+			_add_circle_collision(8.0)
+			_anim = true
+		"chasm":
+			z_index = -1
+			_add_rect_collision(Rect2(-70, 0, 140, main.bounds.size.y))
+		"oldbot":
+			_add_circle_collision(12.0)
+			_anim = true
+		"crystal", "silhouette":
+			_anim = true
+		"deephole":
+			z_index = -1
+			_add_rect_collision(Rect2(-30, -40, 50, 80))
 			_anim = true
 	main.state.changed.connect(queue_redraw)
 
@@ -74,6 +98,19 @@ func _draw() -> void:
 		"heightmarks": _heightmarks()
 		"table": _table()
 		"musicbox": _musicbox()
+		"wellglow": _wellglow()
+		"wellseal": _wellseal()
+		"castle": _castle()
+		"herbs": _herbs()
+		"watch": _watch()
+		"stone": _stone()
+		"chasm": _chasm()
+		"oldbot": _oldbot()
+		"record": _record()
+		"crystal": _crystal()
+		"deephole": _deephole()
+		"letter": _letter()
+		"silhouette": _silhouette()
 
 
 func _workshop() -> void:
@@ -123,6 +160,10 @@ func _workshop() -> void:
 
 
 func _crack() -> void:
+	if not main.state.flag("stones_done"):
+		# 비석을 다 찾기 전: 그냥 땅의 가는 금
+		draw_polyline(PackedVector2Array([Vector2(-30, -4), Vector2(-14, -3), Vector2(-2, -7), Vector2(12, -3), Vector2(28, -2)]), Color(0.1, 0.08, 0.06, 0.6), 1.5)
+		return
 	var open: bool = main.state.weapon_level >= 1
 	var pulse := 0.5 + 0.5 * sin(_t * 2.2)
 	var glow := Color(0.35, 0.95, 0.85, 0.12 + 0.1 * pulse)
@@ -256,6 +297,180 @@ func _musicbox() -> void:
 			draw_line(p + Vector2(1.4, 0), p + Vector2(1.4, -5), Color(0.45, 1.0, 0.9, a), 1.0)
 	else:
 		draw_rect(Rect2(-7, -10, 14, 2), Color("6a4a30"))
+
+
+# ───────── 이야기 소품 ─────────
+
+const TEAL := Color(0.45, 1.0, 0.9)
+
+
+func _wellglow() -> void:
+	var g: float = main.story.well_glow
+	if g <= 0.01:
+		return
+	var f := g * (0.8 + 0.2 * sin(_t * 3.0))
+	_oval(Vector2(0, -6), 26, 12, Color(TEAL, 0.25 * f))
+	draw_rect(Rect2(-9, -90 * g, 18, 90 * g - 6), Color(TEAL, 0.12 * f))
+	draw_rect(Rect2(-4, -90 * g, 8, 90 * g - 6), Color(TEAL, 0.18 * f))
+	for k in 5:   # 떠오르는 빛 알갱이
+		var ph := fmod(_t * 0.4 + k * 0.2, 1.0)
+		draw_circle(Vector2(sin(k * 2.1 + _t) * 10.0, -10 - ph * 70.0 * g), 1.4, Color(TEAL, (1.0 - ph) * f))
+
+
+func _wellseal() -> void:
+	if not main.state.flag("proclamation"):
+		return
+	var rope := Color("c8a868")
+	for p in [Vector2(-28, 4), Vector2(28, 4), Vector2(-28, -26), Vector2(28, -26)]:
+		draw_rect(Rect2(p + Vector2(-1.5, -14), Vector2(3, 14)), Color("5a3d28"))
+	draw_line(Vector2(-28, -8), Vector2(28, -8), rope, 1.5)
+	draw_line(Vector2(-28, -8), Vector2(-28, -38), rope, 1.0)
+	draw_line(Vector2(28, -8), Vector2(28, -38), rope, 1.0)
+	draw_line(Vector2(-28, -38), Vector2(28, -38), rope, 1.0)
+	# 왕실 봉인 표
+	draw_rect(Rect2(-5, -12, 10, 8), Color("e8dcc0"))
+	draw_circle(Vector2(0, -8), 2.2, Color("a03030"))
+
+
+func _castle() -> void:
+	# 마을 북쪽 멀리 보이는 성벽 (배경)
+	var stone := Color("4a4640")
+	draw_rect(Rect2(-200, -34, 400, 34), stone)
+	for i in 20:
+		draw_rect(Rect2(-200 + i * 20, -42, 12, 8), stone)
+	for i in 10:
+		draw_line(Vector2(-200, -28 + i * 3), Vector2(200, -28 + i * 3), stone.darkened(0.15), 1.0)
+	draw_rect(Rect2(-18, -60, 36, 60), stone.darkened(0.1))   # 망루
+	draw_rect(Rect2(-6, -48, 12, 14), Color("1a1612"))
+
+
+func _herbs() -> void:
+	for i in 7:
+		var p := Vector2(-22 + i * 7, sin(i * 1.7) * 5)
+		draw_line(p, p + Vector2(-2, -8), Color("5a7a3a"), 1.5)
+		draw_line(p, p + Vector2(2, -7), Color("6a8a42"), 1.5)
+	if not main.state.flag("basket"):
+		draw_rect(Rect2(14, -8, 12, 8), Color("9a7a48"))
+		draw_arc(Vector2(20, -8), 5, PI, TAU, 8, Color("7a5a30"), 1.5)
+		draw_circle(Vector2(18, -9), 1.5, Color("7aa050"))
+
+
+func _watch() -> void:
+	if main.state.flag("watch_done"):
+		return
+	var a: float = main.reveal_amount(hidden_flag)
+	# 등불 전에도 아주 작게 반짝 (누리가 멈추는 이유)
+	if fmod(_t, 2.0) < 0.15:
+		draw_circle(Vector2(0, -2), 1.5, Color(1, 1, 0.8, 0.7))
+	if a <= 0.01:
+		return
+	draw_circle(Vector2(0, -3), 5.0, Color("b89a50", a))
+	draw_circle(Vector2(0, -3), 3.8, Color("f0e0b0", a))
+	draw_line(Vector2(0, -3), Vector2(0, -6), Color("3a2a1a", a), 1.0)
+	draw_line(Vector2(0, -3), Vector2(2, -3), Color("3a2a1a", a), 1.0)
+	draw_circle(Vector2(0, -3), 8.0, Color(TEAL, 0.15 * a))
+
+
+func _stone() -> void:
+	var a: float = main.reveal_amount(hidden_flag)
+	if a <= 0.01:
+		return
+	var done: bool = main.state.flag(sid)
+	_oval(Vector2(0, 0), 12, 4, Color(0, 0, 0, 0.3 * a))
+	draw_colored_polygon(PackedVector2Array([Vector2(-8, 0), Vector2(8, 0), Vector2(7, -24), Vector2(3, -28), Vector2(-4, -28), Vector2(-7, -24)]), Color(0.47, 0.45, 0.42, a))
+	draw_line(Vector2(-7, -24), Vector2(7, -24), Color(0.35, 0.34, 0.32, a), 1.0)
+	# 새겨진 고대어 ◇△ (찾으면 청록빛)
+	var c := Color(TEAL, a) if done else Color(0.25, 0.24, 0.22, a)
+	draw_polyline(PackedVector2Array([Vector2(-4, -17), Vector2(-2, -20), Vector2(0, -17), Vector2(-2, -14), Vector2(-4, -17)]), c, 1.2)
+	draw_polyline(PackedVector2Array([Vector2(1, -14), Vector2(3.5, -20), Vector2(6, -14), Vector2(1, -14)]), c, 1.2)
+
+
+func _chasm() -> void:
+	var h: float = main.bounds.size.y
+	draw_rect(Rect2(-70, 0, 140, h), Color("0c0907"))
+	draw_rect(Rect2(-74, 0, 6, h), Color("2a1e16"))
+	draw_rect(Rect2(68, 0, 6, h), Color("2a1e16"))
+	# 끊긴 철로 끝 (휘어져 내려앉음)
+	var y := 340.0
+	draw_line(Vector2(-74, y - 8), Vector2(-60, y - 2), Color("7a6a60"), 3.0)
+	draw_line(Vector2(-74, y + 7), Vector2(-62, y + 14), Color("7a6a60"), 3.0)
+	draw_line(Vector2(74, y - 8), Vector2(62, y + 2), Color("7a6a60"), 3.0)
+	draw_line(Vector2(74, y + 7), Vector2(64, y + 16), Color("7a6a60"), 3.0)
+	if main.state.flag("cart_fixed"):
+		# 고친 뒤: 건너질러 놓은 임시 레일 (광차만 지나갈 수 있음)
+		draw_line(Vector2(-74, y - 8), Vector2(74, y - 8), Color("9a8a70"), 2.0)
+		draw_line(Vector2(-74, y + 7), Vector2(74, y + 7), Color("9a8a70"), 2.0)
+		for i in 7:
+			draw_rect(Rect2(-66 + i * 20, y - 11, 5, 22), Color("4a3828"))
+
+
+func _oldbot() -> void:
+	_oval(Vector2(0, 0), 14, 5, Color(0, 0, 0, 0.3))
+	var body := Color("6a6a62")
+	draw_rect(Rect2(-10, -22, 20, 20), body)
+	draw_rect(Rect2(-8, -30, 16, 9), body.darkened(0.1))
+	draw_rect(Rect2(-5, -27, 10, 3), Color("2a1a14"))   # 꺼진 눈
+	draw_rect(Rect2(-12, -2, 6, 3), body.darkened(0.3))
+	draw_rect(Rect2(6, -2, 6, 3), body.darkened(0.3))
+	for i in 4:   # 녹
+		draw_circle(Vector2(-6 + i * 4, -12 + (i % 2) * 5), 1.5, Color("8a5a3a"))
+	var a: float = main.reveal_amount(hidden_flag)
+	if a > 0.01:
+		# 등불로 비추면: 몸체에 우물과 같은 문양 (원 + 세 줄)
+		draw_arc(Vector2(0, -12), 5, 0, TAU, 14, Color(TEAL, a), 1.2)
+		for k in 3:
+			draw_line(Vector2(-3 + k * 3, -9), Vector2(-3 + k * 3, -5), Color(TEAL, a), 1.0)
+
+
+func _record() -> void:
+	if main.state.flag("record_done"):
+		return
+	var a: float = main.reveal_amount(hidden_flag)
+	if a <= 0.01:
+		return
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, -3), Vector2(5, -5), Vector2(7, 2), Vector2(-4, 4)]), Color(0.88, 0.84, 0.74, a))
+	for i in 3:
+		draw_line(Vector2(-3, -2 + i * 2), Vector2(4, -3 + i * 2), Color(0.3, 0.25, 0.2, a), 1.0)
+	draw_circle(Vector2(0, 0), 9.0, Color(TEAL, 0.12 * a))
+
+
+func _crystal() -> void:
+	var pulse := 0.7 + 0.3 * sin(_t * 2.0)
+	_oval(Vector2(0, 0), 26, 9, Color(TEAL, 0.18 * pulse))
+	draw_colored_polygon(PackedVector2Array([Vector2(-12, 0), Vector2(-14, -18), Vector2(-4, -38), Vector2(6, -30), Vector2(12, -12), Vector2(8, 0)]), Color(0.3, 0.85, 0.8, 0.85))
+	draw_colored_polygon(PackedVector2Array([Vector2(-4, -38), Vector2(6, -30), Vector2(0, -12), Vector2(-6, -16)]), Color(0.75, 1.0, 0.95, 0.7))
+	draw_circle(Vector2(0, -18), 18.0 * pulse, Color(TEAL, 0.1))
+
+
+func _deephole() -> void:
+	_oval(Vector2(0, 0), 28, 40, Color("0a0706"))
+	_oval(Vector2(0, 0), 20, 32, Color("000000"))
+	_oval(Vector2(0, 6), 10, 16, Color(TEAL, 0.05 + 0.04 * sin(_t * 1.5)))
+
+
+func _letter() -> void:
+	if not main.state.flag("epilogue_start") or main.state.flag("letter_read"):
+		return
+	draw_rect(Rect2(-6, -4, 12, 8), Color("e8dcc0"))
+	draw_line(Vector2(-6, -4), Vector2(0, 0), Color("b8ac90"), 1.0)
+	draw_line(Vector2(6, -4), Vector2(0, 0), Color("b8ac90"), 1.0)
+	# 반쪽이 깎인 두 개의 등불 문장
+	draw_circle(Vector2(0, 1), 2.6, Color("4a3a6a"))
+	draw_rect(Rect2(-1.6, -0.5, 1.2, 2.4), Color("c8b8e0"))
+	draw_rect(Rect2(0.4, -0.5, 1.2, 1.2), Color("c8b8e0"))
+
+
+func _silhouette() -> void:
+	var a: float = main.story.silhouette_alpha
+	if a <= 0.01:
+		return
+	var c := Color(0.08, 0.07, 0.1, a)
+	draw_rect(Rect2(-4, -18, 8, 16), c)
+	draw_circle(Vector2(0, -22), 4.0, c)
+	draw_colored_polygon(PackedVector2Array([Vector2(-6, -2), Vector2(6, -2), Vector2(9, 2), Vector2(-9, 2)]), c)   # 망토 자락
+	draw_circle(Vector2(0, -22), 2.6, Color(0.92, 0.9, 0.86, a))    # 흰 가면
+	draw_rect(Rect2(-1.6, -23, 1, 1), Color(0, 0, 0, a))
+	draw_rect(Rect2(0.6, -23, 1, 1), Color(0, 0, 0, a))
 
 
 # ───────── 도우미 ─────────

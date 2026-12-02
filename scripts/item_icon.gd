@@ -27,11 +27,16 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 			ci.draw_rect(Rect2(c + Vector2(-6, 3) * s, Vector2(14, 6) * s), col)
 			ci.draw_rect(Rect2(c + Vector2(-7, 8) * s, Vector2(16, 2) * s), dark)
 			ci.draw_rect(Rect2(c + Vector2(-6, -9) * s, Vector2(8, 2) * s), dark)
-		"drill":
-			ci.draw_rect(Rect2(c + Vector2(-12, -2) * s, Vector2(8, 4) * s), Color("6b4a2b"))
-			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-4, -6) * s, c + Vector2(12, 0) * s, c + Vector2(-4, 6) * s]), col)
-			ci.draw_line(c + Vector2(0, -4) * s, c + Vector2(2, 3) * s, dark, 1.0)
-			ci.draw_line(c + Vector2(5, -2) * s, c + Vector2(6, 2) * s, dark, 1.0)
+		"axe":
+			# 발굴꾼의 도끼: 비스듬한 자루 + 반달 날
+			ci.draw_line(c + Vector2(-9, 9) * s, c + Vector2(5, -7) * s, Color("6b4a2b"), 3.0 * s)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(2, -10) * s, c + Vector2(9, -11) * s, c + Vector2(12, -4) * s, c + Vector2(8, 1) * s, c + Vector2(3, -3) * s]), col)
+			ci.draw_line(c + Vector2(9, -11) * s, c + Vector2(12, -4) * s, Color(1, 1, 1, 0.7), 1.0)
+			ci.draw_line(c + Vector2(3, -3) * s, c + Vector2(6, -7) * s, dark, 1.0)
+		"lantern":
+			ci.draw_rect(Rect2(c + Vector2(-5, -6) * s, Vector2(10, 13) * s), Color("4a3a2a"))
+			ci.draw_rect(Rect2(c + Vector2(-3, -4) * s, Vector2(6, 9) * s), col)
+			ci.draw_rect(Rect2(c + Vector2(-2, -10) * s, Vector2(4, 4) * s), Color("8a7a60"))
 		"core_fire", "core_elec", "core":
 			ci.draw_circle(c, 8 * s, Color(col, 0.25))
 			ci.draw_circle(c, 5 * s, col)

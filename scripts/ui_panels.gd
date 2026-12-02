@@ -1,5 +1,6 @@
 extends Control
-## 게임 위에 뜨는 화면들: 가방, 작업대(할머니), 고물상, 촌장 대화, 1층 클리어
+## 게임 위에 뜨는 화면들: 가방, 작업대(할머니), 버려진 공방, 고물상, 촌장
+## 화면 오른쪽 절반만 덮고, 왼쪽 절반에는 멈춘 게임 화면이 보여요.
 ## 화면이 열려 있는 동안에는 게임이 멈춰요 (get_tree().paused).
 
 const Data = preload("res://scripts/data.gd")
@@ -14,6 +15,7 @@ var _selected = null          # 가방에서 고른 장비
 var _selected_equipped := false
 var _reset_armed := false
 var _tab := "gear"            # 버려진 공방 메뉴: "gear"(무기·장비) / "lantern"(등불)
+var _bag_tab := "equip"       # 가방 메뉴: "equip"(장비창) / "items"(가방 속)
 
 
 func _ready() -> void:
@@ -67,17 +69,25 @@ func _rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
 
+	# 왼쪽 절반: 살짝만 어둡게 (게임 화면이 보이게). 누르면 닫혀요
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0, 0, 0, 0.25)
+	dim.anchor_right = 0.5
+	dim.anchor_bottom = 1.0
+	dim.gui_input.connect(func(ev):
+		if ev is InputEventScreenTouch and ev.pressed:
+			close())
 	add_child(dim)
 
+	# 오른쪽 절반: 메뉴
 	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.offset_left = 14
-	panel.offset_right = -14
-	panel.offset_top = 10
-	panel.offset_bottom = -10
+	panel.anchor_left = 0.5
+	panel.anchor_right = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = 4
+	panel.offset_right = -6
+	panel.offset_top = 6
+	panel.offset_bottom = -6
 	add_child(panel)
 
 	var box := VBoxContainer.new()
@@ -87,17 +97,17 @@ func _rebuild() -> void:
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	var title := Label.new()
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", 17)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	head.add_child(_button("닫기", close, Vector2(64, 28)))
+	head.add_child(_button("닫기", close, Vector2(54, 26)))
 
 	match _current:
 		"bag":
 			title.text = "가방"
 			_build_bag(box)
 		"smith":
-			title.text = "조립공 할머니의 작업대"
+			title.text = "할머니의 작업대"
 			_build_grandma(box)
 		"forge":
 			title.text = "버려진 공방"
@@ -121,73 +131,77 @@ var _hint := ""
 
 func _build_bag(box: VBoxContainer) -> void:
 	var st = main.state
-	var cols := HBoxContainer.new()
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cols.add_theme_constant_override("separation", 10)
-	box.add_child(cols)
+	# 가방 안의 두 칸: 장비창 / 가방 속
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	box.add_child(tabs)
+	for tb in [["equip", "장비"], ["items", "가방 속 (%d/%d)" % [st.bag.size(), GameState.BAG_SIZE]]]:
+		var key: String = tb[0]
+		var b := _button(tb[1], func():
+			_bag_tab = key
+			_rebuild(), Vector2(0, 24))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if _bag_tab == key:
+			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+		tabs.add_child(b)
 
-	# 왼쪽: 사람 모양 장비창
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 2)
-	cols.add_child(left)
-	var doll := EquipDoll.new()
-	doll.state = st
-	doll.selected = _doll_slot
-	doll.slot_pressed.connect(_on_doll_slot)
-	left.add_child(doll)
-	left.add_child(_label("체력 %d · 방어 %d · 공격 ×%.2f · 이동 +%d%%" % [st.max_hp(), st.defense(), st.attack_mult(), int(round((st.speed_mult() - 1.0) * 100))], Color("c8b8a0")))
-	left.add_child(_label(_attr_desc(st.weapon_attr()), Color("9a8a7a")))
+	if _bag_tab == "equip":
+		var doll := EquipDoll.new()
+		doll.state = st
+		doll.selected = _doll_slot
+		doll.slot_pressed.connect(_on_doll_slot)
+		doll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(doll)
+		box.add_child(_label("체력 %d · 방어 %d · 공격 ×%.2f · 이동 +%d%%" % [st.max_hp(), st.defense(), st.attack_mult(), int(round((st.speed_mult() - 1.0) * 100))], Color("c8b8a0")))
+		box.add_child(_label(_attr_desc(st.weapon_attr()), Color("9a8a7a")))
+	else:
+		box.add_child(_label("톱니 %d · 고철 %d · 통조림 %d" % [st.gears, st.items["scrap"], st.items["potion"]], Color("e0c050")))
+		var lp := _label("등불 %d단계 · 기억 조각 %d · 유리 갓 %d · 심지 %d · 결정 파편 %d" % [st.lantern_level, st.items["memory"], st.items["glass"], st.items["wick"], st.items["queen_shard"]], Color("6ff0dc"))
+		lp.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(lp)
+		if st.items.get("cart_part", 0) > 0 and not st.flag("cart_fixed"):
+			box.add_child(_label("광차 부품 %d" % st.items["cart_part"], Color("c0a070")))
+		var core_have := HBoxContainer.new()
+		for cid in ["core_fire", "core_elec"]:
+			var n: int = st.items[cid]
+			var b := _button("%s %d 끼우기" % [Data.ITEMS[cid]["name"], n], func(): st.insert_core(cid), Vector2(0, 24))
+			b.add_theme_color_override("font_color", Data.ITEMS[cid]["color"])
+			b.disabled = n <= 0 or not st.cores.has("")
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			core_have.add_child(b)
+		box.add_child(core_have)
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		box.add_child(scroll)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(grid)
+		if st.bag.is_empty():
+			grid.add_child(_label("비어 있어요.", Color("9a8a7a")))
+		for eq in st.bag:
+			var cell := IconCell.new()
+			cell.kind = eq["slot"]
+			cell.col = Data.GRADES[eq["grade"]]["color"]
+			cell.title = GameState.equip_name(eq)
+			cell.sub = _stat_text(eq)
+			cell.custom_minimum_size = Vector2(0, 34)
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.focus_mode = Control.FOCUS_NONE
+			cell.pressed.connect(func(): _select(eq, false))
+			if _selected == eq:
+				cell.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
+			elif _doll_slot == eq["slot"]:
+				cell.add_theme_stylebox_override("normal", _box(Color("4a3a2e"), Color("a08a5a")))
+			grid.add_child(cell)
 
-	# 오른쪽: 재료와 가방 속 장비
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 3)
-	cols.add_child(right)
-	right.add_child(_label("톱니 %d · 고철 %d · 버섯 통조림 %d" % [st.gears, st.items["scrap"], st.items["potion"]], Color("e0c050")))
-	right.add_child(_label("등불 %d단계 · 기억 조각 %d · 유리 갓 %d · 심지 %d · 결정 파편 %d" % [st.lantern_level, st.items["memory"], st.items["glass"], st.items["wick"], st.items["queen_shard"]], Color("6ff0dc")))
-
-	var core_have := HBoxContainer.new()
-	for cid in ["core_fire", "core_elec"]:
-		var n: int = st.items[cid]
-		var b := _button("%s %d개 끼우기" % [Data.ITEMS[cid]["name"], n], func(): st.insert_core(cid), Vector2(0, 24))
-		b.add_theme_color_override("font_color", Data.ITEMS[cid]["color"])
-		b.disabled = n <= 0 or not st.cores.has("")
-		core_have.add_child(b)
-	right.add_child(core_have)
-
-	right.add_child(_label("장비 가방 (%d/%d)" % [st.bag.size(), GameState.BAG_SIZE]))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.add_child(scroll)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(grid)
-	if st.bag.is_empty():
-		grid.add_child(_label("비어 있어요. 몬스터를 잡아 장비를 모아보세요!", Color("9a8a7a")))
-	for eq in st.bag:
-		var cell := IconCell.new()
-		cell.kind = eq["slot"]
-		cell.col = Data.GRADES[eq["grade"]]["color"]
-		cell.title = GameState.equip_name(eq)
-		cell.sub = _stat_text(eq)
-		cell.custom_minimum_size = Vector2(0, 34)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.focus_mode = Control.FOCUS_NONE
-		cell.pressed.connect(func(): _select(eq, false))
-		if _selected == eq:
-			cell.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
-		elif _doll_slot == eq["slot"]:
-			cell.add_theme_stylebox_override("normal", _box(Color("4a3a2e"), Color("a08a5a")))
-		grid.add_child(cell)
-
-	# 고른 것 자세히 보기
+	# 고른 것 자세히 보기 (아래쪽)
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override("separation", 6)
-	right.add_child(detail)
+	box.add_child(detail)
 	if _selected == null:
-		var msg := _hint if _hint != "" else "장비를 누르면 끼우거나 팔 수 있어요"
+		var msg := _hint if _hint != "" else ("칸을 누르면 장비를 보거나 뺄 수 있어요" if _bag_tab == "equip" else "장비를 누르면 끼우거나 팔 수 있어요")
 		var hl := _label(msg, Color("9a8a7a"))
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -201,14 +215,14 @@ func _build_bag(box: VBoxContainer) -> void:
 	if _selected_equipped:
 		detail.add_child(_button("해제", func():
 			st.unequip(eq["slot"])
-			_selected = null, Vector2(54, 28)))
+			_selected = null, Vector2(48, 28)))
 	else:
 		detail.add_child(_button("장착", func():
 			st.equip(eq)
-			_selected = null, Vector2(54, 28)))
+			_selected = null, Vector2(48, 28)))
 		detail.add_child(_button("판매 +%d" % GameState.equip_sell_price(eq), func():
 			st.sell(eq)
-			_selected = null, Vector2(76, 28)))
+			_selected = null, Vector2(66, 28)))
 
 
 ## 장비창의 칸을 눌렀을 때
@@ -226,14 +240,14 @@ func _on_doll_slot(slot: String) -> void:
 				_hint = "%s을(를) 빼서 가방에 넣었어요" % Data.ITEMS[st.cores[i]]["name"]
 				st.remove_core(i)
 				return
-			_hint = "빈 핵 칸이에요. 위의 '끼우기' 버튼으로 핵 부품을 넣으세요"
+			_hint = "빈 핵 칸이에요. '가방 속'의 끼우기 버튼으로 넣으세요"
 		_:
 			var eq = st.equipped[slot]
 			if eq != null:
 				_selected = eq
 				_selected_equipped = true
 			else:
-				_hint = "%s 칸이 비어 있어요. 가방에서 %s을(를) 골라 장착하세요" % [Data.EQUIP_SLOTS[slot]["name"], Data.EQUIP_SLOTS[slot]["name"]]
+				_hint = "%s 칸이 비어 있어요. '가방 속'에서 골라 장착하세요" % Data.EQUIP_SLOTS[slot]["name"]
 	_rebuild()
 
 
@@ -304,7 +318,8 @@ func _build_forge(box: VBoxContainer) -> void:
 		var key: String = tb[0]
 		var b := _button(tb[1], func():
 			_tab = key
-			_rebuild(), Vector2(110, 26))
+			_rebuild(), Vector2(0, 24))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _tab == key:
 			b.add_theme_stylebox_override("normal", _box(Color("6a5a3e"), Color("ffd27a")))
 		tabs.add_child(b)
@@ -319,7 +334,7 @@ func _build_lantern(box: VBoxContainer) -> void:
 	var teal := Color("6ff0dc")
 	var info: Dictionary = st.lantern_info()
 	box.add_child(_label("기억의 등불 %d단계 — %s" % [st.lantern_level, info["name"]], teal))
-	var d := _talk("%s  (빛 %.0f초)" % [info["desc"], info["charge"]])
+	var d := _talk(info["desc"])
 	d.add_theme_color_override("font_color", Color("c8e8e0"))
 	box.add_child(d)
 	var cost: Dictionary = st.lantern_cost()
@@ -342,7 +357,6 @@ func _build_lantern(box: VBoxContainer) -> void:
 	box.add_child(spacer)
 	var b := _button("등불 손보기", func():
 		if st.upgrade_lantern():
-			main.lantern_charge = main.lantern_max_charge()
 			main.spawn_burst(main.player.position + Vector2(0, -20), teal, 18, 90.0), Vector2(0, 30))
 	b.disabled = not st.can_upgrade_lantern()
 	box.add_child(b)
@@ -446,19 +460,11 @@ func _build_shop(box: VBoxContainer) -> void:
 # ───────── 촌장 ─────────
 
 func _build_chief(box: VBoxContainer) -> void:
-	var st = main.state
-	if not st.queen_defeated:
-		box.add_child(_talk("촌장: 요즘 마을 땅이 자꾸 꺼진다네. 근처 고철도 씨가 말랐고… 동쪽 끝 둥지에서 큰 놈이 땅을 파먹고 있다더군."))
-		box.add_child(_talk("폐허 들판에서 고철과 톱니를 모아 할머니께 무기를 손봐 달라고 하게. 지금 그대로 가면 못 이겨."))
-		box.add_child(_talk("두더지는 불에 약하고, 녹슨 경비봇은 전기에 약하다네. 핵 부품을 구하면 무기에 끼워 보게."))
-	else:
-		box.add_child(_talk("촌장: 여왕을 쓰러뜨렸다고? 땅 꺼짐이 멈췄어! 자네 덕분이야."))
-		box.add_child(_talk("그 빛나는 유물… 우리 집 벽에 대대로 걸려 있던 장식과 같은 무늬로군. 대체 어디서 온 걸까."))
-		box.add_child(_label("고대어: " + GLYPHS + "  (해석할 수 없다)", Color("7af0e0")))
+	box.add_child(_talk("촌장은 문을 반쯤 닫은 채 서 있다."))
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
-	var rb := _button("정말 지울까요? 한 번 더 누르면 처음부터 시작해요" if _reset_armed else "기록 지우고 처음부터", _on_reset, Vector2(0, 26))
+	var rb := _button("정말 지울까요? 한 번 더 누르면 처음부터" if _reset_armed else "기록 지우고 처음부터", _on_reset, Vector2(0, 26))
 	rb.add_theme_color_override("font_color", Color("ff9a8a") if _reset_armed else Color("9a8a7a"))
 	box.add_child(rb)
 
@@ -502,7 +508,7 @@ func _label(text: String, col := Color("f0e6d8")) -> Label:
 func _talk(text: String) -> Label:
 	var l := _label(text)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(200, 0)
+	l.custom_minimum_size = Vector2(120, 0)
 	return l
 
 
