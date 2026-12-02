@@ -58,6 +58,7 @@ var _skill_cd := 0.0
 var _skill_tick_timer := 0.0
 var _invincible := 0.0
 var _knock := Vector2.ZERO
+var _step_d := 0.0          # 발소리용: 지난 발소리 뒤로 걸은 거리
 var _anim_time := 0.0
 var _flash := 0.0
 var _slash_timer := 0.0
@@ -117,6 +118,11 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.NORMAL:
 			velocity = input_dir * _move_speed()
+			# 발소리: 일정 거리를 걸을 때마다 한 번
+			_step_d += velocity.length() * delta
+			if _step_d > 30.0:
+				_step_d = 0.0
+				main.sound.play("step")
 			if input_dir.length() > 0.1:
 				facing = input_dir.normalized()
 			_combo_timer += delta
@@ -200,6 +206,10 @@ func _start_attack() -> void:
 	state = State.ATTACK
 	_state_timer = 0.0
 	_hit_done = false
+	if _combo_index == COMBO.size() - 1:
+		main.sound.play("swing_big")
+	else:
+		main.sound.play("swing", 0.0, 1.0 + _combo_index * 0.08)
 	# 자동 조준: 가까운 적을 바라봐요
 	var target = _nearest_enemy(AUTO_AIM_RANGE)
 	if target:
@@ -282,6 +292,7 @@ func try_dodge() -> void:
 	_dodge_dir = dir.normalized() if dir.length() > 0.1 else facing
 	facing = _dodge_dir
 	state = State.DODGE   # 공격 도중에도 회피로 끊을 수 있어요
+	main.sound.play("dodge")
 	_state_timer = 0.0
 	_attack_buffered = false
 	_dodge_cd = DODGE_COOLDOWN
@@ -302,6 +313,7 @@ func try_skill() -> void:
 	_skill_cd = SKILL_COOLDOWN
 	_attack_buffered = false
 	main.shake(3.0)
+	main.sound.play("spin")
 
 
 func _skill_hit() -> void:
@@ -330,6 +342,7 @@ func try_potion() -> void:
 		return
 	if main.state.use_potion():
 		_potion_cd = 1.0
+		main.sound.play("potion")
 		var before := hp
 		hp = mini(hp + Data.POTION_HEAL, max_hp())
 		main.spawn_damage_number(position, hp - before, false, Color("6fdc6f"))
@@ -343,6 +356,7 @@ func take_damage(amount: int, from_pos: Vector2) -> void:
 	hp -= amount
 	_invincible = INVINCIBLE_AFTER_HIT
 	_flash = 0.12
+	main.sound.play("hurt")
 	_knock = (position - from_pos).normalized() * 180.0
 	main.shake(6.0)
 	main.hitstop(0.06)

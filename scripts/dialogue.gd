@@ -15,6 +15,7 @@ const TYPE_SPEED := 30.0    # 1초에 나오는 글자 수
 var auto_advance := false   # 자동 테스트용: 누르지 않아도 넘어가요
 var auto_choice := 0        # 자동 테스트용: 고르기에서 고를 번호
 var _choosing := false
+var main_ref               # 소리용 (main.gd가 넣어줘요)
 var _band: Panel
 var _name: Label
 var _text: RichTextLabel
@@ -147,7 +148,10 @@ func show_choice(line, options: Array) -> int:
 			sb.set_corner_radius_all(4)
 			b.add_theme_stylebox_override(st_name, sb)
 		var idx := i
-		b.pressed.connect(func(): _chosen.emit(idx))
+		b.pressed.connect(func():
+			if main_ref:
+				main_ref.sound.play("click")
+			_chosen.emit(idx))
 		row.add_child(b)
 	if auto_advance:
 		get_tree().create_timer(0.4).timeout.connect(func(): _chosen.emit(auto_choice))

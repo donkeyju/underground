@@ -23,6 +23,7 @@ const Sfx = preload("res://scripts/sfx.gd")
 const Dialogue = preload("res://scripts/dialogue.gd")
 const Story = preload("res://scripts/story.gd")
 const Flash = preload("res://scripts/flash.gd")
+const Sound = preload("res://scripts/sound.gd")
 
 const MONSTER_SCRIPTS := {
 	"mole": preload("res://scripts/mole.gd"),
@@ -81,6 +82,7 @@ var objective := ""              # 화면 왼쪽 위 '지금 목표'
 var story                        # 이야기 감독 (story.gd)
 var dialogue                     # 대화창 (dialogue.gd)
 var flash                        # 회상 컷·장 제목 (flash.gd)
+var sound                        # 효과음·환경음 (sound.gd)
 var _night_saved := -1.0
 var _controls: Array = []        # 장면 중에 숨길 조작 버튼들
 var _hidden: Array = []          # 이 맵의 '등불로 찾는 것' [{flag, pos, t}]
@@ -166,6 +168,8 @@ func _build_ui() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = -4.0
 	add_child(_music)
+	sound = Sound.new()
+	add_child(sound)
 
 	var layer := CanvasLayer.new()
 	layer.layer = 3
@@ -216,8 +220,10 @@ func _build_ui() -> void:
 	dlg_layer.layer = 9
 	add_child(dlg_layer)
 	dialogue = Dialogue.new()
+	dialogue.main_ref = self
 	dlg_layer.add_child(dialogue)
 	flash = Flash.new()
+	flash.main = self
 	dlg_layer.add_child(flash)
 
 	hud = Hud.new()
@@ -265,6 +271,7 @@ func _make_button(parent: Control, text: String, radius: float, offset: Vector2,
 
 
 func _process(delta: float) -> void:
+	sound.duck = 1.0 if _music.playing else 0.0
 	# 카메라 앞당기기: 움직이는 방향으로 살짝 앞을 보여주고, 멈추면 천천히 가운데로
 	var target_lead := Vector2.ZERO
 	if player.velocity.length() > 20.0 and player.hp > 0:
@@ -347,6 +354,7 @@ func toggle_hand() -> void:
 	if cutscene or player.hp <= 0:
 		return
 	hand = "lantern" if hand == "axe" else "axe"
+	sound.play("lantern" if hand == "lantern" else "axe")
 	player.attack_held = false
 	spawn_burst(player.position + Vector2(0, -16), Color("6ff0dc") if hand == "lantern" else Color("c8c8c8"), 6, 40.0)
 
@@ -367,6 +375,7 @@ func _update_lantern(delta: float) -> void:
 			h["t"] += delta
 			if h["t"] >= 0.6:
 				state.set_flag(h["flag"])
+				sound.play("reveal")
 				spawn_burst(h["pos"] + Vector2(0, -12), Color("6ff0dc"), 12, 60.0)
 		else:
 			h["t"] = maxf(h["t"] - delta * 0.5, 0.0)
@@ -490,6 +499,7 @@ func load_map(id: String, entry: String) -> void:
 	_night_saved = -1.0
 	hud.show_message(map_data["name"])
 	_save_dirty = true
+	sound.set_ambient(id)
 	story.on_map_loaded(id)
 
 
@@ -523,6 +533,10 @@ func change_map(to: String, entry: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.22)
 	await tw.finished
+	if to in ["archive", "sunken_house"]:
+		sound.play("door")
+	elif to in ["tunnel", "rat_den", "well_bottom"]:
+		sound.play("creak")
 	load_map(to, entry)
 	player.make_invincible(0.8)
 	var tw2 := create_tween()
@@ -669,14 +683,17 @@ func collect(p) -> void:
 		state.set_flag(p.flag)
 	match p.kind:
 		"gears":
+			sound.play("coins_big" if p.amount >= 20 else "coins")
 			state.add_gears(p.amount)
 			spawn_text(player.position + Vector2(0, -30), "+%d 톱니" % p.amount, Color("e0c050"))
 		"item":
+			sound.play("special" if (p.still or p.item_id in ["glass", "wick", "ring", "queen_shard", "cart_part", "memory_jar"] or p.item_id.begins_with("core")) else "item")
 			state.add_item(p.item_id, p.amount)
 			var info: Dictionary = Data.ITEMS[p.item_id]
 			var txt: String = "+%s" % info["name"] if p.amount == 1 else "+%s %d" % [info["name"], p.amount]
 			spawn_text(player.position + Vector2(0, -40), txt, info["color"])
 		"equip":
+			sound.play("equip")
 			var nm: String = GameState.equip_name(p.equip)
 			var col: Color = Data.GRADES[p.equip["grade"]]["color"]
 			if state.add_equipment(p.equip):
@@ -712,6 +729,8 @@ func end_cinematic() -> void:
 
 
 func on_boss_start(q) -> void:
+	sound.play("roar")
+	sound.boss_music(true)
 	cinematic_zoom(1.3, 1.6, q.position + Vector2(0, -20))
 	hud.boss = q
 	hud.show_message(q.wake_text, 2.0)
@@ -719,11 +738,13 @@ func on_boss_start(q) -> void:
 
 func on_boss_reset() -> void:
 	hud.boss = null
+	sound.boss_music(false)
 
 
 ## 이름 먹는 새·이름을 삼키는 것을 쓰러뜨렸을 때
 func on_boss_defeated(b, kind: String) -> void:
 	hud.boss = null
+	_boss_down_sound()
 	var pos: Vector2 = b.position
 	_drop_loot(kind, pos)
 	if map_data.has("boss_flag"):
@@ -732,8 +753,15 @@ func on_boss_defeated(b, kind: String) -> void:
 	story.on_boss_defeated(kind, pos)
 
 
+func _boss_down_sound() -> void:
+	sound.boss_music(false)
+	sound.play("kill_big")
+	sound.play("boom")
+
+
 func on_queen_defeated(q) -> void:
 	hud.boss = null
+	_boss_down_sound()
 	var pos: Vector2 = q.position
 	queen = null
 	_drop_loot("queen", pos)
@@ -799,6 +827,7 @@ func set_cutscene(on: bool) -> void:
 
 ## 밤: 어둠을 깔고 가로등·우물만 밝혀요
 func set_night(on: bool) -> void:
+	sound.set_ambient(map_id, on)
 	if on:
 		_overlay.dark = 0.62
 		_overlay.lights = []
@@ -913,6 +942,7 @@ func spawn_lightning(a: Vector2, b: Vector2) -> void:
 
 ## 과부하 폭발: 커지면서 사라지는 원
 func spawn_explosion(center: Vector2, radius: float) -> void:
+	sound.play("boom")
 	var poly := Polygon2D.new()
 	var pts := PackedVector2Array()
 	for i in 20:

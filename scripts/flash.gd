@@ -3,6 +3,7 @@ extends Control
 ## 1) 회상 컷: "아하!" 하는 순간, 앞에서 본 장면이 액자 속 그림으로 1초 남짓 스쳐요 (글 없이)
 ## 2) 장 제목: 새 장에 들어갈 때 화면 가운데 크게 「연의 장 — 지워진 이름」
 
+var main                  # 소리를 울리려고 (main.gd가 넣어줘요)
 var _kind := ""
 var _a := 0.0            # 회상 컷이 보이는 정도 (0~1)
 var _t := 0.0
@@ -40,6 +41,8 @@ func _ready() -> void:
 func show_flash(kind: String) -> void:
 	_kind = kind
 	_t = 0.0
+	if main:
+		main.sound.play("reveal", -3.0, 0.75)
 	var tw := create_tween()
 	tw.tween_property(self, "_a", 1.0, 0.35)
 	tw.tween_interval(1.1)
@@ -55,6 +58,8 @@ func title_busy() -> bool:
 func show_title(title: String, sub: String) -> void:
 	_title.text = title
 	_sub.text = sub
+	if main:
+		main.sound.play("page")
 	var tw := create_tween()
 	tw.tween_property(_title, "modulate:a", 1.0, 0.6)
 	tw.parallel().tween_property(_sub, "modulate:a", 1.0, 0.9)

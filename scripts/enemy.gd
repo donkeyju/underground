@@ -100,6 +100,7 @@ func take_hit(base_dmg: float, dir: Vector2, knock: float, strong: bool, attr :=
 	_flash = 0.1
 	aggro = true
 	main.spawn_damage_number(position, dmg, strong or mult > 1.0, col)
+	main.sound.hit(kind, strong)
 	main.spawn_burst(position + Vector2(0, -8), _blood_color(), 10 if strong else 5, 110.0)
 	_knock = dir * knock * _knock_resist()
 	if hp <= 0:
@@ -132,6 +133,7 @@ func _die(dir: Vector2) -> void:
 		if c is CollisionShape2D:
 			c.set_deferred("disabled", true)
 	main.spawn_burst(position + Vector2(0, -6), _blood_color().lightened(0.2), 16, 150.0)
+	main.sound.play("kill", 0.0, 1.25 if kind in ["rat", "crow"] else 1.0)
 	main.on_enemy_killed(self)
 
 

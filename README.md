@@ -34,3 +34,7 @@
 - `tests/` — 자동 플레이 테스트 (게임 빌드에는 포함 안 됨)
 
 폰트: 갈무리(Galmuri) by Lee Minseo, SIL Open Font License 1.1
+
+## 소리
+- 효과음 일부: Kenney "RPG Audio" (CC0, www.kenney.nl) — `assets/sfx/kenney`
+- 나머지 효과음·환경음·보스 북소리: `tools/make_sfx.py`로 직접 합성 — `assets/sfx/synth`

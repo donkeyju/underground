@@ -189,6 +189,7 @@ func _process(_delta: float) -> void:
 			return   # 장면·장 제목이 끝난 뒤에 알려요
 		if _mem_count >= 0 and n > _mem_count:
 			main.hud.show_message("◆ 기억 수첩에 새 기억", 1.8)
+			main.sound.play("memory")
 		_mem_count = n
 	if _busy or main.cutscene or main._transitioning or main.ui.is_open():
 		return

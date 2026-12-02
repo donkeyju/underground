@@ -42,10 +42,13 @@ func open(which: String) -> void:
 		main.state.set_flag("smith_sealed")
 	visible = true
 	get_tree().paused = true
+	main.sound.play("ui_open")
 	_rebuild()
 
 
 func close() -> void:
+	if visible:
+		main.sound.play("ui_close")
 	visible = false
 	_current = ""
 	get_tree().paused = false
@@ -393,6 +396,8 @@ func _build_lantern(box: VBoxContainer) -> void:
 	box.add_child(spacer)
 	var b := _button("등불 손보기", func():
 		if st.upgrade_lantern():
+			main.sound.play("upgrade")
+			main.sound.play("reveal")
 			main.spawn_burst(main.player.position + Vector2(0, -20), teal, 18, 90.0), Vector2(0, 30))
 	b.disabled = not st.can_upgrade_lantern()
 	box.add_child(b)
@@ -461,6 +466,8 @@ func _enhance_row(text: String, cost: Array, on_press: Callable, col: Color) -> 
 
 func _do_enhance(ok: bool) -> void:
 	if ok:
+		main.sound.play("anvil")
+		main.sound.play("upgrade")
 		main.spawn_burst(main.player.position + Vector2(0, -12), Color("ffd27a"), 14, 120.0)
 
 
@@ -546,6 +553,7 @@ func _button(text: String, on_press: Callable, min_size: Vector2) -> Button:
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): main.sound.play("click"))
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
 	return b
