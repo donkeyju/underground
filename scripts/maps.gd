@@ -61,6 +61,8 @@ const MAPS := {
 			{"t": "towngate", "p": Vector2(460, 80)},
 			{"t": "cradle", "p": Vector2(694, 512)},
 			{"t": "rubbing", "p": Vector2(522, 360)},
+			{"t": "jars", "p": Vector2(740, 238)},
+			{"t": "board", "p": Vector2(540, 290)},
 			{"t": "wellglow", "p": Vector2(460, 322)},
 			{"t": "wellseal", "p": Vector2(460, 338)},
 			{"t": "letter", "p": Vector2(235, 232)},

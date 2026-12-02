@@ -82,15 +82,20 @@ func show_lines(lines: Array) -> void:
 		var who := ""
 		var text := ""
 		var glyph := false
+		var inner := false
 		if line is Dictionary:
 			who = line.get("who", "")
 			text = line.get("text", "")
 			glyph = line.get("glyph", false)
+			inner = line.get("inner", false)
 		else:
 			text = str(line)
 		_name.text = who
 		_name.visible = who != ""
-		if glyph:
+		if inner:
+			# 주인공의 속마음 (1층에 3번만): 가운데, 옅은 하늘색
+			_text.text = "[center][color=#bfe8ff]%s[/color][/center]" % text
+		elif glyph:
 			_text.text = "[center][font_size=26][color=#7af0e0]%s[/color][/font_size][/center]" % text
 		elif who == "":
 			_text.text = "[color=#d8ccb8]%s[/color]" % text   # 지문은 살짝 흐린 색

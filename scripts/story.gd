@@ -19,6 +19,10 @@ var _busy := false          # 장면 진행 중
 var _knights_spawned := false
 var _npcs := {}             # 이 맵에 이야기로 세운 사람들
 var _well_knights: Array = []
+var _recapped := false
+var _mem_count := -1
+var _mem_check := 0.0
+var jars_lit := 0.0         # 모리 가게의 병이 빛나는 정도 (등불 설명 장면)
 var _gate_msg := 0.0
 const WELL := Vector2(460, 336)   # 우물 앞쪽 (등불로 비출 자리)
 const DEEP_GATE := Vector2(340, 280)
@@ -33,34 +37,36 @@ func _ready() -> void:
 func objective() -> String:
 	if not st.flag("prologue_done"):
 		return ""
+	if not st.flag("mori_lantern"):
+		return "등불이 왜 빛났을까 — 모리 영감의 가게"
 	if not st.flag("yeon_done"):
-		return "우물가"
+		return "우물을 조사하는 사람 — 우물가"
 	if not st.flag("herb_quest"):
-		return "동쪽 문의 약초꾼"
+		return "약초꾼의 부탁 — 동쪽 문"
 	if not st.flag("basket"):
-		return "폐허 들판의 약초밭"
+		return "약초 바구니 — 들판 서쪽"
 	if not st.flag("watch_done"):
-		return "등불로 바꿔 들고 비추기" if st.flag("watch_found") else "누리를 따라가기"
+		return "누리가 멈춘 곳 — 등불로 비추기" if st.flag("watch_found") else "누리가 앞장선다 — 따라가기"
 	if not st.flag("stones_done"):
-		return "비석 찾기 (%d/3)" % _stone_count()
+		return "누리가 따라 하는 글자 — 비석 (%d/3)" % _stone_count()
 	if not st.flag("crack_seen"):
-		return "땅의 금"
+		return "◇△ = 아래 — 땅의 금"
 	if st.weapon_level < 1:
-		return "들판의 버려진 공방" if st.flag("smith_sealed") else "할머니의 작업대"
+		return "금을 뚫을 도끼 — 버려진 공방" if st.flag("smith_sealed") else "금을 뚫을 도끼 — 할머니의 작업대"
 	if not st.flag("cart_fixed"):
 		if main.map_id == "tunnel" and st.flag("rails_seen"):
-			return "광차 고치기 (부품 %d/3)" % mini(st.items.get("cart_part", 0), 3)
-		return "균열 아래로"
+			return "끊긴 철로 — 광차 부품 (%d/3)" % mini(st.items.get("cart_part", 0), 3)
+		return "아래로 — 균열 속 땅굴"
 	# 1층 확장: 동(두더지 여왕) + 북·남·서 세 장 → 등불 2단계 → 우물 → 우물 아래
 	var chap := _chapter_objective()
 	if chap != "":
 		return chap
 	if st.lantern_level < 2:
-		return "버려진 공방에서 등불 손보기"
+		return "부품이 모였다 — 버려진 공방에서 등불 손보기"
 	if not st.flag("well_open"):
-		return "우물을 등불로 비추기"
+		return "자장가의 끝 — 우물을 등불로 비추기"
 	if not st.flag("swallower_done"):
-		return "우물 아래"
+		return "봉인이 풀렸다 — 우물 아래"
 	if not st.flag("epilogue_start"):
 		return "마을로"
 	if not st.flag("letter_read"):
@@ -73,29 +79,29 @@ func _chapter_objective() -> String:
 	match main.map_id:
 		"tunnel", "nest":
 			if not st.flag("crystal_done"):
-				return "결정을 등불로 비추기" if st.queen_defeated else "여왕의 둥지"
+				return "여왕이 삼킨 결정 — 등불로 비추기" if st.queen_defeated else "땅꺼짐의 원인 — 여왕의 둥지"
 		"gate_road":
 			if not st.flag("archive_done"):
-				return "성벽 아래 어딘가" if not st.flag("drain_door") else "배수로 안으로"
+				return "연이 숨긴 기록 — 성벽 아래" if not st.flag("drain_door") else "연이 숨긴 기록 — 배수로 안으로"
 		"archive":
 			if not st.flag("archive_done"):
-				return "명부"
+				return "연이 숨긴 기록 — 명부"
 			if not st.flag("lens_taken"):
-				return "책상 위"
+				return "연의 책상 위"
 		"junk_hill":
 			if not st.flag("jar_found"):
-				return "쥐들이 물어 간 결정 (창고 앞)"
+				return "먹히기 전에 — 쥐가 물어 간 기억"
 		"graveyard":
 			if not st.flag("namebird_done"):
-				return "묘지 가장 안쪽"
+				return "할머니가 밤마다 가는 곳 — 묘지 안쪽"
 			if not st.flag("grave_done"):
-				return "이름 없는 묘비를 등불로 비추기"
+				return "할머니가 밤마다 가는 곳 — 이름 없는 묘비"
 	if st.flag("jar_found") and not (st.flag("jar_returned") or st.flag("jar_sold")):
-		return "모리 영감에게 팔기" if st.flag("jar_to_mori") else "빈 요람 앞의 여자"
+		return "기억을 팔까 — 모리 영감" if st.flag("jar_to_mori") else "기억을 돌려줄까 — 빈 요람 앞의 여자"
 	if (st.flag("jar_returned") or st.flag("jar_sold")) and not st.flag("ring_got"):
 		return "모리 영감"
 	if st.flag("cradle_seen") and not st.flag("mori_quest"):
-		return "모리 영감"
+		return "그 여자의 기억 — 모리 영감"
 	var rem: Array = []
 	if not st.flag("crystal_done"):
 		rem.append("동")
@@ -107,7 +113,7 @@ func _chapter_objective() -> String:
 		rem.append("서")
 	if rem.is_empty():
 		return ""
-	return "남은 길: " + "·".join(rem)
+	return "등불을 완성할 부품 — 남은 길: " + "·".join(rem) if rem.size() < 4 else "남은 길: " + "·".join(rem)
 
 
 func _stone_count() -> int:
@@ -129,8 +135,15 @@ func on_map_loaded(id: String) -> void:
 	nuri = null
 	if st.flag("prologue_done"):
 		_spawn_nuri(main.player.position + Vector2(-18, 4))
+	_chapter_title(id)
+	if not _recapped:
+		_recapped = true
+		if st.flag("prologue_done") and not (id == "village" and (st.flag("swallower_done") and not st.flag("epilogue_done"))):
+			_recap()
 	match id:
 		"village":
+			if st.flag("prologue_done"):
+				_npc("board", "포고문", Vector2(540, 300))
 			_well_knights.clear()
 			if st.flag("proclamation") and not st.flag("well_open"):
 				_well_knights.append(_npc("knight", "", Vector2(432, 372), false))
@@ -168,6 +181,15 @@ func on_map_loaded(id: String) -> void:
 
 func _process(_delta: float) -> void:
 	_gate_msg = maxf(_gate_msg - _delta, 0.0)
+	_mem_check -= _delta
+	if _mem_check <= 0.0:
+		_mem_check = 0.5
+		var n := memories().size()
+		if main.cutscene or main.flash.title_busy():
+			return   # 장면·장 제목이 끝난 뒤에 알려요
+		if _mem_count >= 0 and n > _mem_count:
+			main.hud.show_message("◆ 기억 수첩에 새 기억", 1.8)
+		_mem_count = n
 	if _busy or main.cutscene or main._transitioning or main.ui.is_open():
 		return
 	main.objective = objective()
@@ -267,7 +289,13 @@ func on_talk(npc) -> bool:
 			main.change_map("well_bottom", "in")
 			return true
 		"shop":
+			if st.flag("prologue_done") and not st.flag("mori_lantern"):
+				_mori_lantern()
+				return true
 			return _mori()
+		"board":
+			_board()
+			return true
 	return false
 
 
@@ -281,6 +309,10 @@ func _prologue() -> void:
 	p.position = Vector2(460, 470)
 	p.facing = Vector2(0, -1)
 	await _wait(0.8)
+	main.play_lullaby()
+	await _say(["잠이 오지 않는 밤이면, 이 노래를 흥얼거린다.", "어디서 배웠는지는 모른다. 부모의 얼굴도.", "늘, 여기까지다."])
+	main._music.stop()
+	await _wait(0.6)
 	main.shake(5.0)
 	await _say(["땅이 울렸다."])
 	main.cinematic_zoom(1.3, 0.0, Vector2(460, 330))
@@ -301,7 +333,7 @@ func _prologue() -> void:
 	nuri.point_dir = Vector2(0.6, 0.4)
 	await _wait(0.4)
 	main.spawn_burst(p.position + Vector2(-6, -34), Color("6ff0dc"), 16, 70.0)
-	await _say(["등불이 청록으로 깜빡였다."])
+	await _say(["등불이 청록으로 빛났다.", "나를 향해."])
 	await _say([{"who": "누리", "text": GLYPHS, "glyph": true}])
 	nuri.point_dir = Vector2.ZERO
 	await _fade(true)
@@ -315,7 +347,7 @@ func _prologue() -> void:
 	await _fade(false)
 	await _say(["할머니는 누리의 두건 문양 앞에서 한참 멈춰 있었다.", "말없이 수프 두 그릇을 내놓는다.", "식탁엔 컵이 하나 더 놓여 있다."])
 	main.play_lullaby()
-	await _say(["할머니가 자장가를 흥얼거린다.", "늘 같은 소절에서, 멈춘다."])
+	await _say(["할머니가 자장가를 흥얼거린다.", "내가 늘 멈추던, 바로 그 소절에서 멈춘다."])
 	main._music.stop()
 	await _fade(true)
 	# 아침: 포고령
@@ -331,7 +363,7 @@ func _prologue() -> void:
 	await _fade(false)
 	main.hud.show_message("아침", 1.4)
 	await _wait(1.2)
-	await _say([{"who": "하람", "text": "우물에서 나온 것은 왕실이 거둔다."}, {"who": "하람", "text": "오늘부터 우물 출입을 금한다."}])
+	await _say([{"who": "하람", "text": "우물에서 나온 것은 왕실이 거둔다."}, {"who": "하람", "text": "오늘부터 우물 출입을 금한다."}, {"who": "하람", "text": "잊을 것은 잊어라. 그것이 모두를 위한 일이다."}])
 	nuri.position = p.position + Vector2(-12, 6)   # 주인공 뒤로 숨음
 	st.set_flag("proclamation")
 	await _wait(0.6)
@@ -346,7 +378,9 @@ func _prologue() -> void:
 	_npc("herbalist", "약초꾼", Vector2(880, 272))
 	nuri.hold = false
 	st.set_flag("prologue_done")
+	_npc("board", "포고문", Vector2(540, 300))
 	_end()
+	main.flash.show_title("1층 — 지표 마을", "아래에서, 누군가 나를 기억한다")
 
 
 func _yeon() -> void:
@@ -385,12 +419,17 @@ func _herbalist() -> void:
 func _chief() -> void:
 	_begin()
 	_frame(main.player.position, main.nearby_npc.position)
+	var lines: Array = []
 	if st.flag("epilogue_done"):
-		await _say([{"who": "촌장", "text": "…땅이 조용해졌군."}])
-	elif st.flag("yeon_gone"):
-		await _say([{"who": "촌장", "text": "…연? 그런 이름은 처음 듣네."}])
+		lines.append({"who": "촌장", "text": "…땅이 조용해졌군."})
 	else:
-		await _say([{"who": "촌장", "text": "…우물 얘기는 하지 마시게."}])
+		if st.flag("yeon_gone"):
+			lines.append({"who": "촌장", "text": "…연? 그런 이름은 처음 듣네."})
+		if st.flag("stones_done") and not st.flag("grave_done"):
+			lines.append({"who": "촌장", "text": "할멈 말인가? 해 지면 남쪽으로 가더군. 늘."})
+		if lines.is_empty():
+			lines.append({"who": "촌장", "text": "…우물 얘기는 하지 마시게."})
+	await _say(lines)
 	_end()
 	main.ui.open("chief")   # 기록 지우기 버튼은 촌장 화면에
 
@@ -528,7 +567,9 @@ func _crystal_song() -> void:
 	main._music.stream = Sfx.lullaby(true)
 	main._music.play()
 	await _wait(1.5)
-	await _say(["그 자장가다.", "할머니가 늘 멈추던 소절 — 그 다음이 흘러나온다."])
+	await _say(["그 자장가다.", "늘 멈추던 소절 — 그 다음이 흘러나온다."])
+	await main.flash.show_flash("hum")
+	await _say([{"who": "", "text": "이 노래를 끝까지 아는 사람이, 아래에 있다.", "inner": true}])
 	nuri.hold = true
 	var tw: Tween = nuri.create_tween()
 	tw.tween_property(nuri, "position", pos + Vector2(-18, 6), 1.0)
@@ -648,7 +689,9 @@ func _archive() -> void:
 	_begin()
 	st.set_flag("archive_done")
 	_frame(main.player.position, Vector2(150, 190))
-	await _say(["바닥에 펼쳐진 명부.", "'우물지기' 칸이 모두 비어 있다.", "책상 위에는 쓰다 만 종이와, 꺼진 촛대."])
+	await _say(["바닥에 펼쳐진 명부.", "'우물지기' 칸이 모두 비어 있다.", "빈칸마다 — 왕실 봉인이 찍혀 있다."])
+	await main.flash.show_flash("rubbing")
+	await _say([{"who": "", "text": "…지운 거였어.", "inner": true}, "책상 위에는 쓰다 만 종이와, 꺼진 촛대."])
 	_end()
 
 
@@ -675,7 +718,9 @@ func _keeper_grave() -> void:
 	tw.tween_property(g, "alpha", 1.0, 0.8)
 	tw.parallel().tween_property(g, "position", gp + Vector2(-34, -14), 1.4)
 	await _tw(tw)
-	await _say(["할머니가 와 있다.", "말없이, 작은 등불에서 심지를 꺼내 건넨다.", "그리고 새 심지를 끼운다."])
+	await _say(["할머니가 와 있다.", "매일 밤, 이 등불의 심지를 갈아 온 것이다."])
+	await main.flash.show_flash("cups")
+	await _say(["말없이, 작은 등불에서 심지를 꺼내 건넨다.", "그리고 새 심지를 끼운다."])
 	st.add_item("wick", 1)
 	st.set_flag("grave_done")
 	main.hud.show_message("+오래된 심지", 1.6)
@@ -731,42 +776,144 @@ func _final(pos: Vector2) -> void:
 	_end()
 
 
-# ───────── 기억 수첩: 기억한 것 ─────────
+# ───────── 이야기 전달 장치 (09 문서) ─────────
 
-## [제목, 내용] 목록. 이야기 진행 표시를 보고 만들어요 (가방 '기억' 칸에서 보여줌)
+func _mori_lantern() -> void:
+	_begin()
+	while main.flash.title_busy():
+		await _wait(0.1)
+	st.set_flag("mori_lantern")
+	var shop := Vector2(724, 236)
+	_frame(main.player.position, shop)
+	main.hand = "lantern"
+	var tw := create_tween()
+	tw.tween_property(self, "jars_lit", 1.0, 0.8)
+	await _say(["등불을 들자, 진열대의 병 몇 개만 청록으로 빛난다.", {"who": "모리 영감", "text": "빛나는 건 아직 누가 기억하는 물건이야. 그래서 비싸지."}, {"who": "모리 영감", "text": "안 빛나는 건 — 다 끝난 거고."}])
+	await main.flash.show_flash("glow")
+	await _say([{"who": "모리 영감", "text": "…사람이 빛나는 건, 글쎄. 본 적 없군."}, {"who": "", "text": "…누가, 나를?", "inner": true}])
+	var tw2 := create_tween()
+	tw2.tween_property(self, "jars_lit", 0.0, 0.8)
+	main.hand = "axe"
+	_end()
+
+
+## 우물 북쪽 게시판: 왕의 포고가 진행할수록 늘어나요
+func notices() -> Array:
+	var n: Array = ["우물에서 나온 것은 왕실이 거둔다."]
+	if st.flag("crack_seen"):
+		n.append("허가 없는 무기 개조를 금한다.")
+	if st.flag("archive_done") or st.flag("crystal_done"):
+		n.append("기록에 없는 것은, 없었던 것이다.")
+	if st.flag("well_open"):
+		n.append("우물에 다가가는 자는, 잊힐 것이다.")
+	return n
+
+
+func _board() -> void:
+	_begin()
+	_frame(main.player.position, Vector2(540, 290))
+	var lines: Array = ["왕실 포고문이 붙어 있다."]
+	for t in notices():
+		lines.append({"who": "포고", "text": t})
+	await _say(lines)
+	_end()
+
+
+func _chapter_title(id: String) -> void:
+	var titles := {
+		"gate_road": ["연의 장", "지워진 이름"],
+		"junk_hill": ["모리의 장", "사고파는 기억"],
+		"graveyard": ["할머니의 장", "끝까지 기억하는 사람"],
+		"well_bottom": ["우물 아래", "삼킨 것"],
+	}
+	if titles.has(id) and not st.flag("title_" + id):
+		st.set_flag("title_" + id)
+		main.flash.show_title(titles[id][0], titles[id][1])
+
+
+## 저장된 게임을 다시 켰을 때: 지난 이야기
+func _recap() -> void:
+	_begin()
+	await _wait(0.6)
+	var lines: Array = []
+	for l in summary():
+		lines.append({"who": "지난 이야기", "text": l})
+	await _say(lines)
+	_end()
+
+
+## 지금까지의 이야기 (3줄) — 기억 수첩 맨 위, 지난 이야기
+func summary() -> Array:
+	var a := "나는 부모를 모른다. 남은 건 끝까지 못 부르는 자장가 한 소절."
+	var b := "우물에서 올라온 아이 앞에서, 내 등불이 빛났다."
+	if st.flag("archive_done"):
+		b = "마을의 기억은 잊힌 게 아니었다. 왕이 지우고 있었다."
+	elif st.flag("mori_lantern"):
+		b = "등불은 누가 기억하는 것에만 빛난다. 아래에서 누군가 나를 기억한다."
+	var c := "누리가 가리키는 곳은 늘 '아래'다."
+	if st.flag("swallower_done"):
+		c = "우물 아래의 바닥이 열렸다. 이제, 아래로."
+	elif st.flag("crystal_done"):
+		c = "결정 속 자장가는 끝까지 이어졌다. 그 끝을 아는 누군가가 아래에 있다."
+	return [a, b, c]
+
+
+## 기억 수첩 카드: {title, text, insight(회수되면 → 이제 알겠다)}
 func memories() -> Array:
 	var m: Array = []
+	if not st.flag("prologue_done"):
+		return m
+	m.append({"title": "자장가 한 소절", "text": "어디서 배웠는지 모른다. 부모의 얼굴도. 늘 같은 곳에서 멈춘다.",
+		"insight": "아래의 누군가는 이 노래를 끝까지 안다." if st.flag("crystal_done") else ""})
+	m.append({"title": "할머니의 집", "text": "컵이 하나 더. 작은 침대 둘. 내가 멈추던 그 소절에서 멈추는 흥얼거림.",
+		"insight": "할머니는 모두가 잊은 누군가를 혼자 기억해 왔다." if st.flag("grave_done") else ""})
+	m.append({"title": "하람의 말", "text": "잊을 것은 잊어라. 그것이 모두를 위한 일이다.",
+		"insight": "왕은 잊게 하는 쪽이다." if st.flag("archive_done") else ""})
+	if st.flag("mori_lantern"):
+		m.append({"title": "등불", "text": "누리 앞에서 등불이 빛났다. 빛나는 건 아직 누가 기억하는 것.", "insight": "아래에서 누군가 나를 기억하고 있다."})
 	if st.flag("yeon_done"):
-		m.append(["탁본", "지워진 이름 두 칸. 그 옆에 아주 작게 — 우물지기."])
+		m.append({"title": "탁본", "text": "우물 돌의 지워진 이름 두 칸. 그 옆에 아주 작게 — 우물지기.",
+			"insight": "지워진 게 아니라, 왕이 지운 것이었다." if st.flag("archive_done") else ""})
 	if st.flag("watch_done"):
-		m.append(["회중시계", "뚜껑 안쪽, 어린아이 둘이 그린 낙서."])
+		m.append({"title": "회중시계", "text": "뚜껑 안쪽, 어린아이 둘이 그린 낙서.", "insight": ""})
 	if st.flag("stones_done"):
-		m.append(["비석", "◇△ — 아래."])
+		m.append({"title": "비석", "text": "누리가 따라 하던 글자. ◇△ — 아래.", "insight": ""})
 	if st.flag("herb_forgot"):
-		m.append(["약초꾼", "…누구시죠?"])
+		m.append({"title": "약초꾼", "text": "…누구시죠? 방금까지 나를 알던 사람.",
+			"insight": "이것도 누군가 지운 것이다." if st.flag("archive_done") else ""})
 	if st.flag("house_seen"):
-		m.append(["가라앉은 집", "문틀에 나란히 새겨진 키 눈금 두 줄. 이름 자리는 긁혀 있다."])
+		m.append({"title": "가라앉은 집", "text": "문틀에 나란히 새겨진 키 눈금 두 줄. 이름 자리는 긁혀 있다.", "insight": ""})
 	if st.flag("record_done"):
-		m.append(["기록 한 장", "'땅꺼짐의 날' 아래, 한 줄이 깨끗하게 비어 있다."])
+		m.append({"title": "기록 한 장", "text": "'땅꺼짐의 날' 아래, 한 줄이 깨끗하게 비어 있다.", "insight": ""})
 	if st.flag("crystal_done"):
-		m.append(["자장가", "할머니가 늘 멈추던 소절 — 그 다음까지."])
+		m.append({"title": "결정 속 자장가", "text": "늘 멈추던 소절 — 그 다음까지 흘러나왔다.", "insight": "이 노래를 끝까지 아는 사람이, 아래에 있다."})
 	if st.flag("archive_done"):
-		m.append(["명부", "'우물지기' 칸이 모두 비어 있다."])
+		m.append({"title": "명부", "text": "'우물지기' 칸이 모두 비어 있고, 빈칸마다 왕실 봉인.", "insight": "지운 거였다."})
 	if st.flag("yeon_gone"):
-		m.append(["연", "우물가엔 탁본 종이만. 아무도 연을 기억하지 못한다."])
+		m.append({"title": "연", "text": "우물가엔 탁본 종이만. 아무도 연을 기억하지 못한다.", "insight": ""})
 	if st.flag("cradle_seen"):
 		var tail := ""
 		if st.flag("jar_returned"):
 			tail = " 결정을 돌려주자, 자장가를 흥얼거렸다."
 		elif st.flag("jar_sold"):
 			tail = " 결정은 모리 영감의 진열대로 갔다."
-		m.append(["빈 요람", "누구를 재우려 했는지 모르는 얼굴." + tail])
+		m.append({"title": "빈 요람", "text": "누구를 재우려 했는지 모르는 얼굴." + tail, "insight": ""})
 	if st.flag("grave_done"):
-		m.append(["이름 없는 묘비", "등불 빛 안에서만 보이는 우물 문양. 할머니가 매일 갈아 두던 심지."])
+		m.append({"title": "이름 없는 묘비", "text": "등불 빛 안에서만 보이는 우물 문양. 할머니가 매일 밤 갈아 온 심지.", "insight": ""})
+	# '둘' — 1층에선 의문만
+	var twos: Array = ["컵 둘", "침대 둘"]
+	if st.flag("watch_done"):
+		twos.append("아이 둘의 낙서")
+	if st.flag("house_seen"):
+		twos.append("키 눈금 두 줄")
+	if st.flag("yeon_done"):
+		twos.append("지워진 이름 두 칸")
+	if twos.size() >= 3:
+		m.append({"title": "둘", "text": ". ".join(twos) + ".", "insight": "왜 자꾸 둘일까." })
 	if st.flag("swallower_done"):
-		m.append(["우물 아래", "열린 바닥. 누리가 내려다본다."])
+		m.append({"title": "우물 아래", "text": "열린 바닥. 누리가 내려다본다.", "insight": ""})
 	if st.flag("letter_read"):
-		m.append(["빈 편지", "묻어두시오."])
+		m.append({"title": "빈 편지", "text": "묻어두시오.", "insight": ""})
 	return m
 
 

@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if not npc_id in ["forge", "cart", "cart_east"]:   # 공방은 사람이 아니라 작업대 자리라서 그림자 없음
+	if not npc_id in ["forge", "cart", "cart_east", "board", "wellgate"]:   # 공방은 사람이 아니라 작업대 자리라서 그림자 없음
 		draw_set_transform(Vector2(0, 0.5), 0.0, Vector2(1, 0.5))
 		draw_circle(Vector2.ZERO, 9.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

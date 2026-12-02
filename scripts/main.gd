@@ -22,6 +22,7 @@ const LightOverlay = preload("res://scripts/light_overlay.gd")
 const Sfx = preload("res://scripts/sfx.gd")
 const Dialogue = preload("res://scripts/dialogue.gd")
 const Story = preload("res://scripts/story.gd")
+const Flash = preload("res://scripts/flash.gd")
 
 const MONSTER_SCRIPTS := {
 	"mole": preload("res://scripts/mole.gd"),
@@ -79,6 +80,7 @@ var cutscene := false            # 이야기 장면 중 (조작 막힘)
 var objective := ""              # 화면 왼쪽 위 '지금 목표'
 var story                        # 이야기 감독 (story.gd)
 var dialogue                     # 대화창 (dialogue.gd)
+var flash                        # 회상 컷·장 제목 (flash.gd)
 var _night_saved := -1.0
 var _controls: Array = []        # 장면 중에 숨길 조작 버튼들
 var _hidden: Array = []          # 이 맵의 '등불로 찾는 것' [{flag, pos, t}]
@@ -215,6 +217,8 @@ func _build_ui() -> void:
 	add_child(dlg_layer)
 	dialogue = Dialogue.new()
 	dlg_layer.add_child(dialogue)
+	flash = Flash.new()
+	dlg_layer.add_child(flash)
 
 	hud = Hud.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)

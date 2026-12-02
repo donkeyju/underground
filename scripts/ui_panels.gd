@@ -154,17 +154,32 @@ func _build_bag(box: VBoxContainer) -> void:
 		box.add_child(scroll)
 		var list := VBoxContainer.new()
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_theme_constant_override("separation", 6)
+		list.add_theme_constant_override("separation", 5)
 		scroll.add_child(list)
 		if mems.is_empty():
 			list.add_child(_label("아직 기억한 것이 없다.", Color("9a8a7a")))
-		for mm in mems:
-			var t := _label("◆ " + mm[0], Color("6ff0dc"))
-			list.add_child(t)
-			var d := _label(mm[1], Color("d8ccb8"))
+		else:
+			# 맨 위: 지금까지의 이야기 (3줄)
+			list.add_child(_label("지금까지의 이야기", Color("ffd27a")))
+			for line in main.story.summary():
+				var sl := _label(line, Color("f0e6d0"))
+				sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				sl.custom_minimum_size = Vector2(260, 0)
+				list.add_child(sl)
+			list.add_child(HSeparator.new())
+		# 나중에 알게 된 것(→)이 있는 카드가 위로
+		var sorted: Array = mems.filter(func(mm): return mm["insight"] != "") + mems.filter(func(mm): return mm["insight"] == "")
+		for mm in sorted:
+			list.add_child(_label("◆ " + mm["title"], Color("6ff0dc")))
+			var d := _label(mm["text"], Color("d8ccb8"))
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.custom_minimum_size = Vector2(260, 0)
 			list.add_child(d)
+			if mm["insight"] != "":
+				var ins := _label("→ " + mm["insight"], Color("bfe8ff"))
+				ins.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				ins.custom_minimum_size = Vector2(260, 0)
+				list.add_child(ins)
 		return
 	if _bag_tab == "equip":
 		var doll := EquipDoll.new()

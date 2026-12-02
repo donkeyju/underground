@@ -24,7 +24,7 @@ func _ready() -> void:
 
 	_goal = _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
 	_goal.position = Vector2(10, 54)
-	_goal.size = Vector2(260, 16)
+	_goal.size = Vector2(330, 16)
 	_goal.add_theme_color_override("font_color", Color("9af0e0"))
 	add_child(_goal)
 

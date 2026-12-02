@@ -65,6 +65,10 @@ func _ready() -> void:
 			_add_rect_collision(Rect2(26, -10, 14, 10))
 		"castlegate":
 			_add_rect_collision(Rect2(-450, -60, 900, 60))
+		"jars":
+			_anim = true
+		"board":
+			pass
 		"cradle", "rubbing", "drain", "ledger", "wellwall", "deepgate":
 			z_index = -1
 			_anim = t in ["drain", "deepgate", "ledger", "cradle", "wellwall"]
@@ -133,6 +137,8 @@ func _draw() -> void:
 		"letter": _letter()
 		"silhouette": _silhouette()
 		"towngate": _towngate()
+		"jars": _jars()
+		"board": _board()
 		"cradle": _cradle()
 		"rubbing": _rubbing()
 		"castlegate": _castlegate()
@@ -509,6 +515,32 @@ func _silhouette() -> void:
 
 # ───────── 1층 확장 소품 ─────────
 
+func _jars() -> void:
+	# 모리 가게 진열대의 병들. 등불 빛 안에서 몇 개만 청록으로 빛나요 (누가 아직 기억하는 물건)
+	draw_rect(Rect2(-24, -16, 48, 4), Color("5a4430"))
+	draw_rect(Rect2(-22, -12, 3, 12), Color("4a3422"))
+	draw_rect(Rect2(19, -12, 3, 12), Color("4a3422"))
+	var lit: float = maxf(main.story.jars_lit, 1.0 if main.is_lit(global_position) else 0.0)
+	for i in 5:
+		var x := -20.0 + i * 9.0
+		draw_rect(Rect2(x, -26, 6, 10), Color(0.7, 0.75, 0.75, 0.55))
+		draw_rect(Rect2(x + 1, -28, 4, 2), Color("8a6a40"))
+		if i in [1, 3] and lit > 0.0:
+			draw_circle(Vector2(x + 3, -21), 2.4, Color(TEAL, lit))
+			draw_circle(Vector2(x + 3, -21), 6.0, Color(TEAL, 0.15 * lit))
+
+
+func _board() -> void:
+	# 우물 북쪽 포고문 게시판: 진행할수록 종이가 늘어나요
+	draw_rect(Rect2(-2, -30, 3, 30), Color("4a3422"))
+	draw_rect(Rect2(-20, -34, 40, 22), Color("6a4a30"))
+	var n: int = main.story.notices().size() if main.state.flag("prologue_done") else 0
+	for i in n:
+		var p := Vector2(-17 + (i % 2) * 18, -32 + int(i / 2) * 10)
+		draw_rect(Rect2(p, Vector2(15, 8)), Color("e8dcc0"))
+		draw_circle(p + Vector2(12, 5), 1.4, Color("a03030"))
+
+
 func _towngate() -> void:
 	# 마을 북쪽 문: 돌기둥 둘 + 위 가로대 (에필로그의 그림자가 여기 위에 섬)
 	var stone := Color("6a645a")
@@ -598,6 +630,7 @@ func _ledger() -> void:
 	for i in 3:
 		draw_line(Vector2(-10, -3 + i * 3), Vector2(-3, -3 + i * 3), Color("4a4440"), 1.0)
 		draw_line(Vector2(3, -3 + i * 3), Vector2(10, -3 + i * 3), Color("c8bca8"), 1.0)   # 비어 있는 칸
+		draw_circle(Vector2(7, -3 + i * 3), 1.2, Color("a03030"))   # 빈칸마다 왕실 봉인
 	if not main.state.flag("archive_done"):
 		draw_circle(Vector2(0, -1), 14.0, Color(TEAL, 0.06 + 0.04 * sin(_t * 2.0)))
 

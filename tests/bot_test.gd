@@ -95,6 +95,16 @@ func _run() -> void:
 	await _until(func(): return st.flag("prologue_done") and _idle(), 20.0, "prologue_done")
 	_shot("03_after_prologue")
 
+	# 1-1) 모리 영감: 등불이 왜 빛났을까
+	await _talk_to("shop", Vector2(690, 272))
+	await _shot_dialogue("03b_mori_lantern")
+	await _until(func(): return st.flag("mori_lantern") and _idle(), 30.0, "mori_lantern")
+	await _talk_to("board", Vector2(540, 318))
+	await _until(func(): return main.dialogue.visible, 5.0, "board")
+	await _wait(0.4)
+	_shot("03c_board")
+	await _until(_idle, 20.0, "board done")
+
 	# 2) 연
 	await _talk_to("yeon", Vector2(500, 352))
 	await _shot_dialogue("04_yeon")
@@ -250,6 +260,8 @@ func _run() -> void:
 	await _wait(0.6)
 	_shot("22_archive")
 	p.position = Vector2(150, 210)
+	await _until(func(): return main.flash._a > 0.5, 20.0, "flash rubbing")
+	_shot("22b_flash")
 	await _until(func(): return st.flag("archive_done") and _idle(), 20.0, "archive_done")
 	p.position = Vector2(312, 182)
 	await _until(func(): return st.flag("lens_taken"), 5.0, "lens_taken")
@@ -273,6 +285,12 @@ func _run() -> void:
 	await _until(func(): return st.flag("jar_returned") and _idle(), 20.0, "jar_returned")
 	await _talk_to("shop", Vector2(690, 272))
 	await _until(func(): return st.flag("ring_got") and _idle(), 20.0, "ring_got")
+	main._open_ui("bag")
+	main.ui._bag_tab = "memory"
+	main.ui._rebuild()
+	await _wait(0.4)
+	_shot("24b_notebook")
+	main.ui.close()
 
 	# 13) 남: 묘지 → 이름 먹는 새 → 이름 없는 묘비
 	p.hp = p.max_hp()
