@@ -103,6 +103,9 @@ func _die(dir: Vector2) -> void:
 	_set_state(State.DEAD)
 
 
+const SPR = preload("res://assets/sprites/mole.png")
+
+
 func _draw() -> void:
 	if state == State.EMERGE:
 		var p := _t / EMERGE_TIME
@@ -127,6 +130,23 @@ func _draw() -> void:
 	elif state == State.LUNGE:
 		squash = Vector2(1.2, 0.9)
 	draw_set_transform(shake + Vector2(0, bob), 0.0, Vector2(_face * squash.x, squash.y))
+
+	if main.art_pixel:
+		var frame := int(_anim * 8.0) % 2 if moving else 0
+		var m := _mod(alpha)
+		if state == State.WINDUP and _flash <= 0.0:
+			m = Color(1, 1, 1, alpha).lerp(Color(1.8, 0.6, 0.5, alpha), _t / WINDUP_TIME)
+		if state == State.DEAD:
+			draw_set_transform(Vector2(0, -2), 0.0, Vector2(_face, -1.0))   # 뒤집혀 쓰러짐
+			draw_texture_rect_region(SPR, Rect2(-11, -14, 22, 17), Rect2(0, 0, 22, 17), m)
+		else:
+			draw_texture_rect_region(SPR, Rect2(-11, -16, 22, 17), Rect2(frame * 22, 0, 22, 17), m)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if state == State.WINDUP:
+			draw_rect(Rect2(-1.5, -26, 3, 7), Color("ff4030"))
+			draw_rect(Rect2(-1.5, -17, 3, 3), Color("ff4030"))
+		_draw_status(-24.0, 16.0)
+		return
 
 	var body_col := Color("4a352c")
 	if state == State.WINDUP:

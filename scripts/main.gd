@@ -94,6 +94,7 @@ var _gate_msg_t := 0.0
 var dev := false
 var dev_god := false       # 무적
 var dev_onehit := false    # 한 방 (공격력 20배)
+var art_pixel := true      # 그림 시험: true = 픽셀아트, false = 예전 도형 (개발자 모드에서 바꿔 비교)
 
 
 func _ready() -> void:
@@ -144,6 +145,7 @@ func _ready() -> void:
 		Engine.remove_meta("dev_jump")
 		dev_god = j.get("god", false)
 		dev_onehit = j.get("onehit", false)
+		art_pixel = j.get("pixel", true)
 		hand = j.get("hand", "axe")
 		story._recapped = true
 		load_map(j["map"], Maps.MAPS[j["map"]]["entries"].keys()[0])
@@ -444,6 +446,8 @@ func load_map(id: String, entry: String) -> void:
 	# 2) 바닥
 	_map_view = MapView.new()
 	_map_view.data = map_data
+	_map_view.map_id = id
+	_map_view.pixel = art_pixel
 	add_child(_map_view)
 	move_child(_map_view, 0)
 
@@ -842,10 +846,16 @@ func dev_goto_map(id: String) -> void:
 	_dev_jump(id, null, hand)
 
 
+## 그림 바꿔 보기: 같은 자리에서 픽셀아트 ↔ 도형
+func dev_toggle_art() -> void:
+	art_pixel = not art_pixel
+	_dev_jump(map_id, [player.position.x, player.position.y], hand)
+
+
 ## 진행 중이던 장면이 꼬이지 않게, 저장한 뒤 게임을 통째로 새로 시작해서 그 자리로 가요
 func _dev_jump(map: String, pos, h: String) -> void:
 	state.save()
-	Engine.set_meta("dev_jump", {"map": map, "pos": pos, "hand": h, "god": dev_god, "onehit": dev_onehit})
+	Engine.set_meta("dev_jump", {"map": map, "pos": pos, "hand": h, "god": dev_god, "onehit": dev_onehit, "pixel": art_pixel})
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	var tree := get_tree()

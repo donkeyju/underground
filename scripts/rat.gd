@@ -99,12 +99,27 @@ func _blood_color() -> Color:
 	return Color("6a6058")
 
 
+const SPR = preload("res://assets/sprites/rat.png")
+
+
 func _draw() -> void:
 	var alpha := 1.0 - _t / DEATH_TIME if state == State.DEAD else 1.0
 	_oval(Vector2.ZERO, 8.0, 3.5, Color(0, 0, 0, 0.35 * alpha))
 	var run := velocity.length() > 5.0
 	var bob := absf(sin(_anim * 22.0)) * -1.5 if run else 0.0
 	draw_set_transform(Vector2(0, bob), 0.0, Vector2(_face, 1.0))
+	if main.art_pixel:
+		var frame := int(_anim * 12.0) % 2 if run else 0
+		if state == State.DEAD:
+			draw_set_transform(Vector2(0, -1), 0.0, Vector2(_face, -1.0))
+		draw_texture_rect_region(SPR, Rect2(-8, -9, 16, 11), Rect2(frame * 16, 0, 16, 11), _mod(alpha))
+		draw_set_transform(Vector2(0, bob), 0.0, Vector2(_face, 1.0))
+		if stolen_gears > 0:
+			draw_circle(Vector2(-4, -10), 4.0, _c(Color("8a6a3a"), alpha))
+			draw_circle(Vector2(-4, -12), 1.5, _c(Color("e0c050"), alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_status(-18.0, 14.0)
+		return
 	# 꼬리
 	draw_polyline(PackedVector2Array([Vector2(-6, -4), Vector2(-11, -6 + sin(_anim * 10.0) * 2), Vector2(-15, -3)]), _c(Color("c89a9a"), alpha), 1.2)
 	# 훔친 톱니 보따리

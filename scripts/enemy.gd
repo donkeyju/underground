@@ -203,6 +203,14 @@ func _move() -> void:
 
 # ───────── 그리기 도우미 ─────────
 
+## 픽셀아트 그림의 색 바꾸기: 맞으면 하얗게, 불붙으면 주황빛, 죽을 땐 흐려지게
+func _mod(alpha := 1.0) -> Color:
+	var m := Color(8, 8, 8, alpha) if _flash > 0.0 else Color(1, 1, 1, alpha)
+	if _burn_ticks > 0 and _flash <= 0.0:
+		m = Color(1.4, 0.85, 0.6, alpha)
+	return m
+
+
 func _c(col: Color, alpha := 1.0) -> Color:
 	var out := Color.WHITE if _flash > 0.0 else col
 	if _burn_ticks > 0 and _flash <= 0.0:

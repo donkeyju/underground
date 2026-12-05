@@ -3,6 +3,24 @@ extends Node2D
 ## (건물·바위 같은 '서 있는' 것들은 prop.gd가 따로 그려요 — 캐릭터와 앞뒤가 맞게)
 
 var data: Dictionary
+var map_id := ""
+var pixel := true           # 픽셀아트 그림 시험 중이면 바닥 질감·소품을 깔아요
+
+const GROUND_TEX = preload("res://assets/sprites/ground_detail.png")
+const PROPS_TEX = preload("res://assets/sprites/props.png")
+## props.png 안의 순서 (tools/make_sprites.py 의 PROP_ORDER 와 같아야 해요)
+const PROP_ORDER := ["grass", "grass2", "flower", "rock", "pebbles", "scrap", "gearbit", "mushroom", "bones", "dirt"]
+## 맵마다 어떤 소품을 깔지 (같은 이름을 여러 번 넣으면 더 자주 나와요)
+const THEMES := {
+	"village": ["grass", "grass", "grass2", "grass2", "flower", "pebbles", "rock"],
+	"field": ["grass", "grass2", "grass2", "pebbles", "rock", "scrap", "dirt", "grass"],
+	"gate_road": ["grass2", "pebbles", "pebbles", "rock", "dirt", "grass"],
+	"junk_hill": ["scrap", "scrap", "gearbit", "pebbles", "dirt", "rock"],
+	"graveyard": ["grass2", "grass2", "bones", "rock", "pebbles", "flower"],
+	"archive": ["pebbles"],
+	"sunken_house": ["pebbles", "dirt"],
+}
+const CAVE_THEME := ["pebbles", "pebbles", "rock", "mushroom", "scrap", "dirt", "bones"]
 
 
 func _ready() -> void:
@@ -21,6 +39,9 @@ func _draw() -> void:
 
 	draw_rect(area.grow(500), Color("140e0a"))
 	draw_rect(area, data["base"])
+	if pixel:
+		# 흙 질감 (작은 그림을 바둑판처럼 이어 깔아요)
+		draw_texture_rect(GROUND_TEX, area, true)
 
 	# 마름모 무늬 (일부만)
 	var tiles: Array = data["tiles"]
@@ -71,6 +92,9 @@ func _draw() -> void:
 	for i in int(size.x * size.y / 3500.0):
 		draw_circle(Vector2(rng.randf_range(0, size.x), rng.randf_range(0, size.y)), rng.randf_range(1, 2.2), Color(data["base"]).lightened(0.12))
 
+	if pixel:
+		_draw_props(rng, size)
+
 	# 몬스터 굴
 	for sp in data["spawns"]:
 		var c: Vector2 = sp["pos"]
@@ -85,6 +109,48 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 22, size.x, 6), Color(data["base"]).darkened(0.25))
 	for edge in [Rect2(0, size.y - 10, size.x, 10), Rect2(0, 0, 8, size.y), Rect2(size.x - 8, 0, 8, size.y)]:
 		draw_rect(edge, Color(data["base"]).darkened(0.4))
+
+
+## 바닥 소품: 풀·돌·고철 조각·버섯… 길·광장·출구 위는 피해서
+func _draw_props(rng: RandomNumberGenerator, size: Vector2) -> void:
+	var theme: Array = THEMES.get(map_id, CAVE_THEME)
+	var dense := 0.6 if map_id in ["archive", "sunken_house"] else 1.0
+	var count := int(size.x * size.y / 1500.0 * dense)
+	for i in count:
+		var p := Vector2(rng.randf_range(14, size.x - 14), rng.randf_range(34, size.y - 14))
+		var kind: String = theme[rng.randi() % theme.size()]
+		if not _free_spot(p):
+			continue
+		# 풀은 모여 나게: 가까이에 한두 포기 더
+		var extra := 2 if kind.begins_with("grass") and rng.randf() < 0.5 else 0
+		for k in extra + 1:
+			var q := p + (Vector2(rng.randf_range(-10, 10), rng.randf_range(-5, 5)) if k > 0 else Vector2.ZERO)
+			var idx := PROP_ORDER.find(kind)
+			var flip := -1.0 if rng.randf() < 0.5 else 1.0
+			draw_set_transform(q, 0.0, Vector2(flip, 1.0))
+			draw_texture_rect_region(PROPS_TEX, Rect2(-6, -11, 12, 12), Rect2(idx * 12, 0, 12, 12))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _free_spot(p: Vector2) -> bool:
+	for road in data["roads"]:
+		var pts: Array = road["pts"]
+		var w: float = road["w"]
+		for i in pts.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(p, pts[i], pts[i + 1]).distance_to(p) < w * 0.5 + 8:
+				return false
+	for pl in data["plazas"]:
+		var d: Vector2 = p - pl["c"]
+		var r: float = pl["r"] + 8
+		if (d.x * d.x) / (r * r) + (d.y * d.y) / (r * r * 0.39) < 1.0:
+			return false
+	for ex in data["exits"]:
+		if ex["rect"].grow(14).has_point(p):
+			return false
+	for sp in data["spawns"]:
+		if p.distance_to(sp["pos"]) < 26:
+			return false
+	return true
 
 
 func _diamond(p: Vector2, c: Color) -> void:

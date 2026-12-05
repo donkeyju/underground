@@ -424,18 +424,93 @@ func _draw() -> void:
 	var sx := 1.0 if facing.x >= 0.0 else -1.0
 	var up := facing.y < -0.3   # 위쪽을 보면 무기를 몸 뒤에 그려요
 
-	if state == State.DEAD:
+	if main.art_pixel:
+		_draw_pixel_body(moving, sx, up)
+	elif state == State.DEAD:
 		# 쓰러진 모습
 		draw_rect(Rect2(-10, -6, 20, 7), _c(Color("3d6b8c")))
 		draw_circle(Vector2(12 * sx, -3), 5, _c(Color("e8c39e")))
 		return
+	else:
+		_draw_shape_body(bob, sx, up)
 
+	# 베기 궤적
+	if _slash_timer > 0.0:
+		var a := _slash_timer / 0.12
+		var r := 30.0 if _slash_big else 22.0
+		var ang := _slash_dir.angle()
+		draw_arc(Vector2(0, -10), r, ang - 1.1, ang + 1.1, 16, Color(1, 0.95, 0.8, a), 4.0 if _slash_big else 2.5)
+
+	# 회전 베기 이펙트
+	if state == State.SKILL:
+		for i in 3:
+			var start := _anim_time * 18.0 + i * TAU / 3.0
+			draw_arc(Vector2(0, -6), SKILL_RADIUS * 0.8, start, start + 1.2, 12, Color(1, 0.85, 0.4, 0.55), 3.0)
+
+
+const SPR_PLAYER = preload("res://assets/sprites/player.png")
+const SPR_AXE = preload("res://assets/sprites/axe.png")
+
+
+## 픽셀아트 몸: player.png 안의 프레임 (0~1 서 있기, 2~5 걷기, 6 맞음)
+func _draw_pixel_body(moving: bool, sx: float, up: bool) -> void:
+	if state == State.DEAD:
+		draw_set_transform(Vector2(0, -2), -PI / 2 * sx, Vector2(sx, 1.0))
+		draw_texture_rect_region(SPR_PLAYER, Rect2(-8, -28, 16, 29), Rect2(6 * 16, 0, 16, 29), _mod())
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	var frame := 0
+	if _flash > 0.0 or _knock.length() > 30.0:
+		frame = 6
+	elif moving or state == State.DODGE:
+		frame = 2 + int(_anim_time * 10.0) % 4
+	else:
+		frame = int(_anim_time * 1.6) % 2
+	if up:
+		_draw_axe_sprite()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
+	draw_texture_rect_region(SPR_PLAYER, Rect2(-8, -28, 16, 29), Rect2(frame * 16, 0, 16, 29), _mod())
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not up:
+		_draw_axe_sprite()
+	_draw_lantern(0.0, sx)
+
+
+func _mod() -> Color:
+	# 맞은 순간 하얗게: 색에 큰 수를 곱하면 하얗게 날아가요
+	return Color(8, 8, 8, 1) if _flash > 0.0 else Color.WHITE
+
+
+func _draw_axe_sprite() -> void:
+	if main.lantern_up:
+		return
+	var ang := facing.angle()
+	var extend := 0.0
+	if state == State.ATTACK:
+		var a: Dictionary = COMBO[_combo_index]
+		var t: float = clampf(_state_timer / a["time"], 0.0, 1.0)
+		if _combo_index == COMBO.size() - 1:
+			extend = sin(t * PI) * 8.0
+		else:
+			var side := 1.0 if _combo_index == 0 else -1.0
+			ang += lerpf(-1.3, 1.3, t) * side
+	elif state == State.SKILL:
+		ang = _anim_time * 25.0
+	# 왼쪽을 볼 때는 도끼날이 위로 오게 세로로 뒤집어요
+	var fy := 1.0 if cos(ang) >= 0.0 else -1.0
+	draw_set_transform(Vector2(0, -12), ang, Vector2(1, fy))
+	draw_texture_rect_region(SPR_AXE, Rect2(1 + extend, -5, 20, 10), Rect2(0, 0, 20, 10), _mod())
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 예전 도형 몸 (비교용으로 남겨 둬요)
+func _draw_shape_body(bob: float, sx: float, up: bool) -> void:
 	if up:
 		_draw_weapon(bob)
 
 	draw_set_transform(Vector2(0, bob), 0.0, Vector2(sx, 1.0))
 	# 다리
-	var step := sin(_anim_time * 16.0) * 2.0 if moving else 0.0
+	var step := sin(_anim_time * 16.0) * 2.0 if bob != 0.0 else 0.0
 	draw_rect(Rect2(-4, -6 + step * 0.5, 3, 6), _c(Color("2b2b33")))
 	draw_rect(Rect2(1, -6 - step * 0.5, 3, 6), _c(Color("2b2b33")))
 	# 몸통 (작업복)
@@ -454,19 +529,6 @@ func _draw() -> void:
 	if not up:
 		_draw_weapon(bob)
 	_draw_lantern(bob, sx)
-
-	# 베기 궤적
-	if _slash_timer > 0.0:
-		var a := _slash_timer / 0.12
-		var r := 30.0 if _slash_big else 22.0
-		var ang := _slash_dir.angle()
-		draw_arc(Vector2(0, -10), r, ang - 1.1, ang + 1.1, 16, Color(1, 0.95, 0.8, a), 4.0 if _slash_big else 2.5)
-
-	# 회전 베기 이펙트
-	if state == State.SKILL:
-		for i in 3:
-			var start := _anim_time * 18.0 + i * TAU / 3.0
-			draw_arc(Vector2(0, -6), SKILL_RADIUS * 0.8, start, start + 1.2, 12, Color(1, 0.85, 0.4, 0.55), 3.0)
 
 
 ## 기억의 등불: 평소엔 허리춤에, 들면 머리 위로 (청록빛)

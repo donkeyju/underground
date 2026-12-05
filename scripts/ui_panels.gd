@@ -510,6 +510,7 @@ func _build_dev(box: VBoxContainer) -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 
+	list.add_child(_dev_btn("그림: " + ("픽셀아트 (새 그림)" if main.art_pixel else "도형 (예전)") + "  ← 눌러서 비교", func(): main.dev_toggle_art()))
 	list.add_child(_label("바로가기 (그 시점의 진행·장비로)", Color("ffd27a")))
 	var g := _dev_grid(list)
 	for cp in main.dev_checkpoints():
