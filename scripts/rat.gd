@@ -114,7 +114,7 @@ func _draw() -> void:
 		if state == State.DEAD:
 			draw_set_transform(Vector2(0, -1), 0.0, Vector2(_face, -1.0))
 		# AI로 그린 그림을 줄여 만든 쥐 (2배 촘촘한 그림을 절반 크기로 그려요 → 털 질감이 살아요)
-		draw_texture_rect_region(SPR_AI, Rect2(-12.5, -14, 25, 14.5), Rect2(frame * 50, 0, 50, 29), _mod(alpha))
+		draw_texture_rect_region(SPR_AI, Rect2(-11, -12.5, 22, 12.8), Rect2(frame * 50, 0, 50, 29), _mod(alpha))
 		draw_set_transform(Vector2(0, bob), 0.0, Vector2(_face, 1.0))
 		if stolen_gears > 0:
 			draw_circle(Vector2(-4, -10), 4.0, _c(Color("8a6a3a"), alpha))

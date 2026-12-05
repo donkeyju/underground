@@ -448,15 +448,20 @@ func _draw() -> void:
 			draw_arc(Vector2(0, -6), SKILL_RADIUS * 0.8, start, start + 1.2, 12, Color(1, 0.85, 0.4, 0.55), 3.0)
 
 
-const SPR_PLAYER = preload("res://assets/sprites/player.png")
-const SPR_AXE = preload("res://assets/sprites/axe.png")
+const SPR_PLAYER = preload("res://assets/sprites/hero.png")    # 사용자가 준 그림(AI)을 줄여 만든 주인공
+const SPR_AXE = preload("res://assets/sprites/pickaxe.png")    # 같은 그림에서 떼어 낸 곡괭이
+## 주인공 그림 한 칸 = 30×60 (2배 가까이 촘촘) → 게임 속 크기로 줄여 그려요
+const HERO_FW := 30.0
+const HERO_FH := 60.0
+const HERO_K := 0.6          # 그림 1픽셀 = 게임 0.6칸
+const PICK_K := 0.7
 
 
 ## 픽셀아트 몸: player.png 안의 프레임 (0~1 서 있기, 2~5 걷기, 6 맞음)
 func _draw_pixel_body(moving: bool, sx: float, up: bool) -> void:
 	if state == State.DEAD:
 		draw_set_transform(Vector2(0, -2), -PI / 2 * sx, Vector2(sx, 1.0))
-		draw_texture_rect_region(SPR_PLAYER, Rect2(-8, -28, 16, 29), Rect2(6 * 16, 0, 16, 29), _mod())
+		draw_texture_rect_region(SPR_PLAYER, _hero_rect(), Rect2(6 * HERO_FW, 0, HERO_FW, HERO_FH), _mod())
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var frame := 0
@@ -469,11 +474,16 @@ func _draw_pixel_body(moving: bool, sx: float, up: bool) -> void:
 	if up:
 		_draw_axe_sprite()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, 1.0))
-	draw_texture_rect_region(SPR_PLAYER, Rect2(-8, -28, 16, 29), Rect2(frame * 16, 0, 16, 29), _mod())
+	draw_texture_rect_region(SPR_PLAYER, _hero_rect(), Rect2(frame * HERO_FW, 0, HERO_FW, HERO_FH), _mod())
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not up:
 		_draw_axe_sprite()
 	_draw_lantern(0.0, sx)
+
+
+func _hero_rect() -> Rect2:
+	# 발바닥이 (0,0), 몸 가운데(그림 16번째 칸)가 x=0 에 오게
+	return Rect2(-16.0 * HERO_K, -HERO_FH * HERO_K, HERO_FW * HERO_K, HERO_FH * HERO_K)
 
 
 func _mod() -> Color:
@@ -496,10 +506,14 @@ func _draw_axe_sprite() -> void:
 			ang += lerpf(-1.3, 1.3, t) * side
 	elif state == State.SKILL:
 		ang = _anim_time * 25.0
+	else:
+		# 평소엔 곡괭이를 아래로 늘어뜨려 들고 있어요
+		var side := 1.0 if facing.x >= 0.0 else -1.0
+		ang = (0.0 if side > 0 else PI) + 1.05 * side
 	# 왼쪽을 볼 때는 도끼날이 위로 오게 세로로 뒤집어요
 	var fy := 1.0 if cos(ang) >= 0.0 else -1.0
-	draw_set_transform(Vector2(0, -12), ang, Vector2(1, fy))
-	draw_texture_rect_region(SPR_AXE, Rect2(1 + extend, -5, 20, 10), Rect2(0, 0, 20, 10), _mod())
+	draw_set_transform(Vector2(-1.0 if facing.x < 0.0 else 1.0, -14), ang, Vector2(1, fy))
+	draw_texture_rect_region(SPR_AXE, Rect2(extend - 1, -8.5 * PICK_K, 21 * PICK_K, 16 * PICK_K), Rect2(0, 0, 21, 16), _mod())
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
